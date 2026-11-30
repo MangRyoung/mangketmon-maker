@@ -3912,6 +3912,7 @@ function sessionPoke(t, p, types) {
     id: p.id,
     name: p.name || '',
     gender: p.gender || '-',
+    size: p.size || '',
     lv: lv(t, p),
     types: tys,
     tera: p.tera || '-',
@@ -4285,6 +4286,7 @@ function newPoke() {
     tab: 'base',
     name: '',
     gender: '-',
+    size: '',
     pride: '',
     egg1: '-',
     egg2: '-',
@@ -10770,6 +10772,16 @@ function eggOpts() {
 function sel(path, val, opts, o = {}) {
   return `<select data-p="${esc(path)}" ${o.id ? `id="${esc(o.id)}"` : ''} ${o.style ? `style="${o.style}"` : ''}>${opts.map(v => `<option value="${esc(v)}" ${v === val ? 'selected' : ''}>${esc(v)}</option>`).join('')}${val && !opts.includes(val) ? `<option value="${esc(val)}" selected>${esc(val)}</option>` : ''}</select>`;
 }
+/* 11-30 망령 「제작기나 세션노트에서 시트에 크기 설정도 할 수 있게」: 포켓몬 크기 — 보통('') · 대형 · 거대. 웹툴 배틀 카드가 크기대로 커진다 */
+const POKE_SIZES = [
+  ['', '보통'],
+  ['대형', '대형 — 배틀 카드에 그림 띠'],
+  ['거대', '거대 — 빈 옆 에리어까지 차지']
+];
+function sizeSel(P, p, id) {
+  const opts = POKE_SIZES.map(([v, l]) => `<option value="${v}" ${(p.size || '') === v ? 'selected' : ''}>${esc(l)}</option>`).join('');
+  return `<label class="lbl" for="sz-${id}" title="웹툴 배틀에서 카드 모양이 달라진다 (룰은 그대로)">크기<select data-p="${P}.size" id="sz-${id}">${opts}</select></label>`;
+}
 function inp(path, val, o = {}) {
   return `<input data-p="${esc(path)}" value="${esc(val ?? '')}" ${o.id ? `id="${esc(o.id)}"` : ''} ${o.w ? `style="width:${o.w}"` : ''} ${o.ph ? `placeholder="${esc(o.ph)}"` : ''} ${o.num ? 'inputmode="decimal"' : ''} ${o.list ? `list="${o.list}"` : ''}>`;
 }
@@ -13227,6 +13239,7 @@ function baseTab(t, ti, p, pi, P) {
    ${['t1', 't2', 't3', 'tera'].map((k, n) => `<label class="lbl" for="${k}-${id}"${n ? '' : ' style="grid-column-start:1"'}>${['타입1', '타입2', '타입3', '테라스탈'][n]}${sel(`${P}.${k}`, p[k], types, { id: k + '-' + id })}</label>`).join('')}
    <label class="lbl" for="e1-${id}" style="grid-column-start:1">알그룹1${sel(P + '.egg1', p.egg1 || '-', eggOpts(), { id: 'e1-' + id })}</label><label class="lbl" for="e2-${id}">알그룹2${sel(P + '.egg2', p.egg2 || '-', eggOpts(), { id: 'e2-' + id })}</label>
    <label class="lbl" for="ge-${id}">성별${sel(P + '.gender', p.gender, ['-', '♂', '♀', '무성'], { id: 'ge-' + id })}</label>
+   ${sizeSel(P, p, id)}
   </div>
   <div class="fgrid" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
    <div class="lbl">특성<div class="abrow"><button class="pickbtn" data-act="pickAbil" data-i="${ti}" data-j="${pi}">${p.ability ? `<b>${esc(p.ability)}</b><span class="sp"></span><span class="faint small">${nz(p.abSockOv) ? `소켓 ${esc(p.abSockOv)} <span title="직접 지정 — DB ${ab ? esc(ab[0]) : '없음'}">(직접)</span>` : ab ? '소켓 ' + esc(ab[0]) : 'DB에 없음'}</span>` : '<span class="ph0">특성 검색…</span>'}</button><label class="absock small muted" title="이 포켓몬만 특성 소켓을 직접 정해요 (비우면 특성 DB 값). 계산 종족치의 특성 TO 에 들어가요">소켓${inp(P + '.abSockOv', p.abSockOv, { w: '48px', num: 1, ph: ab ? String(ab[0]) : '-' })}</label></div></div>

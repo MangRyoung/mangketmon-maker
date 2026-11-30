@@ -260,6 +260,7 @@ function sessionPoke(t, p, types) {
     id: p.id,
     name: p.name || '',
     gender: p.gender || '-',
+    size: p.size || '',
     lv: lv(t, p),
     types: tys,
     tera: p.tera || '-',

@@ -7,6 +7,7 @@ function newPoke() {
     tab: 'base',
     name: '',
     gender: '-',
+    size: '',
     pride: '',
     egg1: '-',
     egg2: '-',
