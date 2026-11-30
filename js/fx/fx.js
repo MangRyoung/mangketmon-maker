@@ -9308,6 +9308,7 @@ window.OM_FX = (() => {
     timing,
     percentOf,
     percentBase,
+    detRoll,
     parse,
     unparse,
     describe,
