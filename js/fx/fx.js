@@ -1288,6 +1288,44 @@ window.OM_FX = (() => {
     }
     return '';
   }
+  /* 12-01 망령 「「필드 : 그래스필드」일 때 『와일드』 이외의 회복을 대미지로 반전한다 — 이런 회복 반전류」: 그 글(포텐셜 · 전용 · 특성 · 트레이너 고유 = 미궁 포텐셜)을 가진 쪽이 필드 위에 있고 그 필드면,
+     『X』 이외(역할 계열이 X 가 아닌) 포켓몬이 받는 「회복」은 같은 양의 대미지가 된다(회복봉인이어도 받는다 — 상태 DB 글). 드레인은 글에 없어 그대로. 돌려줌: 출처 글 또는 '' */
+  const HEALINV_RE =
+    /「필드\s*[:：]\s*([^」]+)」\s*(?:일|인)\s*때\s*(?:『([^』]+)』\s*이외의\s*)?(?:모든\s*)?(?:포켓몬의\s*)?「?회복」?을\s*(?:대미지|피해)로\s*반전/;
+  function healInv(m, b0) {
+    const b = b0 || RUNB || (((window.OM_APP || {}).ST || {}).state || {}).battle || {};
+    const t = String(((b.field || {}).terrain || {}).type || '')
+      .replace(/\s/g, '')
+      .replace(/필드$/, '');
+    if (!m || !t) return '';
+    const fams = new Set(rolesDef(m).flatMap(roleFams));
+    for (const x of Object.values(b.mons || {})) {
+      if (!x || !x.entry || !x.hp || +x.hp.cur <= 0) continue;
+      const src = [
+        ...(x.pots || []).filter(q => q && q.eff),
+        ...(x.excl ? [x.excl] : []),
+        ...(x.exclX || []),
+        { name: x.ability, eff: x.abilityEff },
+        ...(((b.trainers || {})[x.tid] || {}).unique || [])
+      ];
+      for (const q of src) {
+        const r = String((q && q.eff) || '').match(HEALINV_RE);
+        if (!r) continue;
+        if (r[1].replace(/\s/g, '').replace(/필드$/, '') !== t) continue;
+        if (r[2] && fams.has(roleFam(r[2]))) continue;
+        return `${x.name} 『${String(q.name || '').replace(/[『』]/g, '')}』`;
+      }
+    }
+    return '';
+  }
+  /* 반전된 회복을 대미지로 적용한다(효과 구문의 회복 · 꿀꺽). 돌려줌: 깎인 양 */
+  function healInvHit(m, v, L, name, by) {
+    const d = Math.max(0, Math.min(+v || 0, m.hp.cur));
+    m.hp.latest = m.hp.cur;
+    m.hp.cur -= d;
+    L.push(`${m.name} 「${name}」 — ${by}: 회복이 대미지로 반전 −${d} (HP ${m.hp.cur}/${m.hp.max})`);
+    return d;
+  }
   function fieldNow() {
     const b = RUNB || (((window.OM_APP || {}).ST || {}).state || {}).battle || {};
     return b.field || {};
@@ -2267,7 +2305,8 @@ window.OM_FX = (() => {
                 stop = true;
                 continue;
               }
-              if ((m.states || {}).HealBlock) L.push(`${m.name} 「회복봉인」이라 회복하지 못함`);
+              if (healInv(m, b)) healInvHit(m, frac(m.hp.max, ['1/4', '1/2', '1/1'][cur - 1]), L, name, healInv(m, b));
+              else if ((m.states || {}).HealBlock) L.push(`${m.name} 「회복봉인」이라 회복하지 못함`);
               else if (noHeal(m, 'heal', b)) L.push(`${m.name} ${noHeal(m, 'heal', b)} — 회복이 발동하지 않는다`);
               else {
                 const v0 = frac(m.hp.max, ['1/4', '1/2', '1/1'][cur - 1]);
@@ -2299,6 +2338,13 @@ window.OM_FX = (() => {
         case 'heal': {
           const ts = await targets(b, self, op.tgt || 'self', ctx);
           for (const m of ts) {
+            {
+              const inv = healInv(m, b);
+              if (inv && !(op.ytype && !typesOf(m).includes(op.ytype))) {
+                healInvHit(m, op.value === 'full' ? m.hp.max : frac(m.hp.max, op.value), L, name, inv);
+                continue;
+              }
+            }
             if ((m.states || {}).HealBlock) {
               L.push(`${m.name} 「회복봉인」이라 회복하지 못함`);
               continue;
@@ -9195,6 +9241,7 @@ window.OM_FX = (() => {
     PRI_ORD,
     supTgt,
     noHeal,
+    healInv,
     effOver,
     rkRedir,
     rkToAb,
