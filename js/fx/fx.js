@@ -235,6 +235,8 @@ window.OM_FX = (() => {
   const stDB = () => (DB().states || {}).st || {};
   const stKo = k => (stDB()[k] || {}).ko || k;
   const stKoW = k => String(stKo(k)).replace(/\s+/g, ''); /* 구문에 쓸 때는 띄어쓰기를 뺀다 */
+  /* 조건 낱말로 되돌려 쓰기: 「!」가 붙은 값은 「…아님:」 */
+  const stateWord = (label, value) => (String(value)[0] === '!' ? ` ${label}아님:${stKoW(String(value).slice(1))}` : ` ${label}:${stKoW(value)}`);
   function stEn(kor) {
     kor = String(kor || '').trim();
     const st = stDB();
@@ -1363,6 +1365,18 @@ window.OM_FX = (() => {
   }
   /* 11-08 51-2: 지금 효과가 살아 있는 소지품을 지녔나 (매직룸 · 금제 · 서투름이면 없음) · 다 써서 칸에서 뺀다 */
   const holds = (m, n) => !!m && itemNames(m).includes(n) && !itemsDead(m);
+  /* 12-01 망령 「에리어 전체 나무열매 소모를 자동으로」: 소지품소모 [이름] [대상] — 이름이 「나무열매」면 그 포켓몬이 지닌 …열매 아무거나, 비우면 주 소지품.
+     여럿에게 걸 때(quiet)는 지니지 않은 포켓몬을 말없이 넘긴다 */
+  function spendItem(m, want, by, quiet) {
+    const clean = v =>
+      String(v || '')
+        .replace(/『|』/g, '')
+        .trim();
+    const item = want === '나무열매' ? itemNames(m).find(x => /열매$/.test(x)) || '' : want || clean(m.item);
+    if (!item) return quiet ? '' : `${m.name} 「${by}」 — 소모할 소지품이 없다`;
+    if (!holds(m, item)) return quiet ? '' : `${m.name} 「${by}」 — 「${item}」을(를) 지니고 있지 않다`;
+    return useItem(m, item) || `${m.name}의 「${item}」 — 소모`;
+  }
   function useItem(m, n) {
     if (!m) return '';
     const nI = v =>
@@ -3350,20 +3364,11 @@ window.OM_FX = (() => {
           break;
         }
         case 'itemuse': {
-          const nI = v =>
-            String(v || '')
-              .replace(/『|』/g, '')
-              .trim();
-          const n = op.name || nI(self.item);
-          if (!n) {
-            L.push(`${self.name} 「${name}」 — 소모할 소지품이 없다`);
-            break;
+          const many = !!op.tgt;
+          for (const m of many ? await targets(b, self, op.tgt, ctx) : [self]) {
+            const line = spendItem(m, op.name, name, many);
+            if (line) L.push(line);
           }
-          if (!holds(self, n)) {
-            L.push(`${self.name} 「${name}」 — 「${n}」을(를) 지니고 있지 않다`);
-            break;
-          }
-          L.push(useItem(self, n) || `${self.name}의 「${n}」 — 소모`);
           break;
         }
         case 'nocharge': {
@@ -4682,8 +4687,9 @@ window.OM_FX = (() => {
     }
     /* 11-23 조건 토큰 「상태:하늘위」 · 「상대상태:하늘위」 = 구문 「하늘위」로 떠 있는 동안 (말레니아 『물새 난격』 「하늘 위에 떠있을 때」) */ const hs =
       (m, k) => (k === 'Fly' || k === '하늘위' ? !!(m && (hasSt(m, 'Fly') || floating(m))) : hasSt(m, k));
-    if (e.cs && !hs(own, e.cs)) return false;
-    if (e.os && !hs(oth, e.os)) return false;
+    const stateOk = (m, want) => (String(want)[0] === '!' ? !hs(m, String(want).slice(1)) : hs(m, want));
+    if (e.cs && !stateOk(own, e.cs)) return false;
+    if (e.os && !stateOk(oth, e.os)) return false;
     for (const r of e.sc || []) {
       const v = +((own && own.states) || {})[r.st];
       if (!(v > 0) || (r.o === 'eq' ? v !== r.v : r.o === 'le' ? v > r.v : v < r.v)) return false;
@@ -4775,6 +4781,12 @@ window.OM_FX = (() => {
     }
     if ((m = w.match(/^상대상태[:：](.+)$/))) {
       op.os = stEn(m[1]) || m[1];
+      return true;
+    }
+    /* 12-01 망령 「상태 이상이 아닐 때 — 본인이 상태 이상이 아닐 때도 있는게 좋겠다」: 상태아님:X · 상대상태아님:X (X = 이상 이면 상태 이상 아무것도 없을 때).
+       같은 칸(cs · os)에 「!」를 앞에 붙여 담는다 — dynOk 의 stateOk 가 뒤집어 읽는다 (다키야샤히메 『백골야행』이 백귀야행의 2배와 겹치지 않게) */
+    if ((m = w.match(/^(상대)?상태아님[:：](.+)$/))) {
+      op[m[1] ? 'os' : 'cs'] = '!' + (stEn(m[2]) || m[2]);
       return true;
     }
     /* 11-23 밤 감우 259 망령 「「죽음의카운트 : 2」일 때 「섀도」 기술이 「상성 : 1배」가 된다 — 이쪽도」: 상태턴:죽음의카운트=2 (≤ · ≥ 도) = 자신의 그 상태 남은 턴(카운트)이 그 값일 때 */
@@ -5234,9 +5246,9 @@ window.OM_FX = (() => {
     if (op.dmv) s += ' 지정기술';
     if (op.mv && op.mv.length) s += ' 기술:' + op.mv.join(',');
     if (op.ft && op.ft.length) s += ' 상대타입:' + op.ft.map(t => TYPE_KO[t] || t).join(',');
-    if (op.cs) s += ' 상태:' + stKoW(op.cs);
+    if (op.cs) s += stateWord('상태', op.cs);
     for (const r of op.sc || []) s += ' 상태턴:' + stKoW(r.st) + (r.o === 'eq' ? '=' : r.o === 'le' ? '≤' : '≥') + r.v;
-    if (op.os) s += ' 상대상태:' + stKoW(op.os);
+    if (op.os) s += stateWord('상대상태', op.os);
     if (op.oab && op.oab.length) s += ' 상대특성:' + op.oab.join(',');
     if (op.wx && op.wx.length) s += ' 날씨:' + op.wx.join(',');
     if (op.trn) s += ' 필드:' + op.trn;
@@ -8260,13 +8272,13 @@ window.OM_FX = (() => {
       /* 11-23 22:38 망령 「(차지 생략 같은 구문 낱말은) 추가해야지」: 차지생략 [기술:X,Y] [이번턴] — 그 포켓몬이 그 기술(없으면 모든 기술)의 「차지」를 건너뛰고 바로 내보낸다. 이번턴이 없으면 필드를 떠날 때까지 (웹툴 지시 실행 · 공격 창이 m.noCharge 를 본다) */
       /* 11-23 22:38: 소지품소모 [이름] — 자신의 그 소지품(없으면 주 소지품)을 다 써서 없앤다 (「소지품 : X」을 소모하여 …). 지니고 있을 때만 하려면 앞줄에 「조건 소지품:X」 */
       case '소지품소모': {
+        const tgt = tgtOf(words);
         const nm = words
-          .filter(w => w !== '자신')
           .join(' ')
           .replace(/[「」]/g, '')
           .replace(/^소지품\s*[:：]\s*/, '')
           .trim();
-        return { k: 'itemuse', name: nm };
+        return Object.assign({ k: 'itemuse', name: nm }, tgt && tgt !== 'self' ? { tgt } : {});
       }
       case '차지생략': {
         const mi = words.findIndex(w => /^기술[:：]/.test(w));
@@ -9136,7 +9148,7 @@ window.OM_FX = (() => {
           break;
         }
         case 'itemuse':
-          L.push('소지품소모' + (op.name ? ' ' + op.name : ''));
+          L.push('소지품소모' + (op.name ? ' ' + op.name : '') + tg(op.tgt));
           break;
         case 'nocharge':
           L.push('차지생략' + ((op.mv || []).length ? ' 기술:' + op.mv.join(',') : '') + (op.turn ? ' 이번턴' : ''));

@@ -684,6 +684,9 @@ window.MKM_POTLINT = (() => {
       if (st !== '빈사' && (!window.OM_FX || isSt(st))) put('상대상태:' + st, x[0]);
     }
     if ((m = c.match(/(?<!상대가\s*|상대의\s*|대상이\s*)(?:자신이\s*)?상태 이상(?:일|인)\s*때/))) put('상태:이상', m[0]);
+    /* 12-01 망령 「본인이 상태 이상이 아닐 때도」: (상대가 · 대상이) 상태 이상이 아닐 때 → 상태아님:이상 · 상대상태아님:이상 */
+    for (const x of c.matchAll(/(?:(상대|대상|정면)(?:이|가)\s*)?(?:자신이\s*)?상태\s*이상(?:이|가)\s*(?:아닐|아닌|없을)\s*때/g))
+      put((x[1] ? '상대상태아님:' : '상태아님:') + '이상', x[0]);
     for (const x of c.matchAll(new RegExp('「(' + RK_ST + ')\\s*[:：]\\s*([+\\-−])(\\d)」\\s*(이상|이하)', 'g'))) {
       const pre = c.slice(Math.max(0, x.index - 6), x.index),
         rest = c.slice(x.index + x[0].length, x.index + x[0].length + 8);
