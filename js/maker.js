@@ -11303,6 +11303,53 @@ function pngOpts(el, bg, t, p) {
     }
   };
 }
+/* 12-01 20:18 망령 「PNG로 저장할 땐 현재 테마를 안 따라가고 망각으로 고정되는 것 같은데 · 기존 포켓몬 쪽도」: 밝은 테마는 화면 전체를 뒤집어 보여 주는 것(html[data-lt] 의 filter)인데
+   html2canvas 가 filter 를 못 읽어 뒤집기 전(어두운) 빛깔로 찍혔다 — 찍은 그림을 같은 식(invert 1 → hue-rotate 180°)으로 뒤집고(pngFlip),
+   되뒤집어 보이던 그림 칸(초상 등 — 계산된 filter 에 invert 가 있는 것)은 찍힌 그대로 다시 덮는다. 그 칸의 자리는 틀 · 펼침까지 끝난 복제본에서 잰다(pngKeepBoxes).
+   세션 노트 cardshot.js · 웹툴 sheet_ui.js OM_PNGLIGHT 와 같은 식. PNG 를 찍는 네 곳은 모두 pngShot 으로 */
+const pngLightTheme = () => document.documentElement.hasAttribute('data-lt');
+function pngKeepBoxes(cd, cw) {
+  const view = cd.defaultView;
+  const base = cw.getBoundingClientRect();
+  return [...cw.querySelectorAll('*')]
+    .filter(node => /invert/.test(view.getComputedStyle(node).filter))
+    .map(node => node.getBoundingClientRect())
+    .map(box => [box.left - base.left, box.top - base.top, box.width, box.height]);
+}
+function pngFlip(shot, boxes, scale) {
+  const out = document.createElement('canvas');
+  out.width = shot.width;
+  out.height = shot.height;
+  const ctx = out.getContext('2d');
+  ctx.drawImage(shot, 0, 0);
+  const image = ctx.getImageData(0, 0, out.width, out.height);
+  const px = image.data;
+  for (let k = 0; k < px.length; k += 4) {
+    const r = 255 - px[k];
+    const g = 255 - px[k + 1];
+    const b = 255 - px[k + 2];
+    px[k] = -0.574 * r + 1.43 * g + 0.144 * b;
+    px[k + 1] = 0.426 * r + 0.43 * g + 0.144 * b;
+    px[k + 2] = 0.426 * r + 1.43 * g - 0.856 * b;
+  }
+  ctx.putImageData(image, 0, 0);
+  boxes
+    .map(box => box.map(v => v * scale))
+    .filter(([, , w, h]) => w > 0 && h > 0)
+    .forEach(([x, y, w, h]) => ctx.drawImage(shot, x, y, w, h, x, y, w, h));
+  return out;
+}
+async function pngShot(el, bg, t, p) {
+  const opts = pngOpts(el, bg, t, p);
+  const keep = [];
+  const frame = opts.onclone;
+  opts.onclone = (cd, cw) => {
+    frame(cd, cw);
+    if (pngLightTheme()) keep.push(...pngKeepBoxes(cd, cw));
+  };
+  const shot = await window.html2canvas(el.parentNode, opts);
+  return pngLightTheme() ? pngFlip(shot, keep, opts.scale) : shot;
+}
 /* 11-25 망령 「PNG 로 한장 요약 내보냈더니 난리」: html2canvas 는 접힌 <details> 안쪽을 자리 없이 겹쳐 그린다 — 복제본에서 접힌 것은 summary 만 남기고, details · summary 를 보통 div 로 바꾼다 (펼친 것은 내용 그대로) */
 function pngDetails(cd) {
   for (const d of [...cd.querySelectorAll('details')]) {
@@ -11524,7 +11571,7 @@ async function cardPng(el, file, foot) {
   try {
     await h2cLoad();
     const bg = pngBg();
-    const cv = await window.html2canvas(el.parentNode, pngOpts(el, bg, String(foot || ''), null));
+    const cv = await pngShot(el, bg, String(foot || ''), null);
     const a = document.createElement('a');
     a.download = String(file || '한장요약').replace(/[\\/:*?"<>|]/g, '_') + '.png';
     a.href = cv.toDataURL('image/png');
@@ -11546,7 +11593,7 @@ async function cardDc(b, el, o) {
     b.textContent = '그리는 중…';
     await h2cLoad();
     const bg = pngBg();
-    const cv = await window.html2canvas(el.parentNode, pngOpts(el, bg, String(o.foot || ''), null));
+    const cv = await pngShot(el, bg, String(o.foot || ''), null);
     const blob = await new Promise(r => cv.toBlob(r, 'image/webp', 0.9));
     if (!blob) throw new Error('그림을 만들지 못했어요');
     b.textContent = '올리는 중…';
@@ -12202,7 +12249,7 @@ function openPokeCard(t, p) {
           document.head.appendChild(sc);
         });
       const bg = pngBg();
-      const cv = await window.html2canvas(el.parentNode, pngOpts(el, bg, t, cur()));
+      const cv = await pngShot(el, bg, t, cur());
       const a = document.createElement('a');
       a.download = (cur().name || '포켓몬') + '.png';
       a.href = cv.toDataURL('image/png');
@@ -12239,7 +12286,7 @@ function openPokeCard(t, p) {
           document.head.appendChild(sc);
         });
       const bg = pngBg();
-      const cv = await window.html2canvas(el.parentNode, pngOpts(el, bg, t, cur()));
+      const cv = await pngShot(el, bg, t, cur());
       const blob = await new Promise(r => cv.toBlob(r, 'image/webp', 0.9));
       if (!blob) throw new Error('그림을 만들지 못했어요');
       b.textContent = '올리는 중…';
