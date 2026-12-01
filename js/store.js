@@ -97,6 +97,7 @@ window.MKM_STORE = (() => {
     /* since(ISO 시각)를 주면 그 뒤에 고쳐진 행만 (10-23 이그레스: 다시 맞출 때 그림 든 시트까지 전부 받지 않게) */
     const IDS_GAP_MS = 600000;
     const AWAY_MIN_MS = 30000;
+    const PARK_MS = 180000;
     async function fetchAll(kind, since) {
       const out = [];
       let from = 0;
@@ -246,10 +247,11 @@ window.MKM_STORE = (() => {
         }
       }
       function subscribe() {
-        st.chan = client
+        const ch = client
           .channel('docs:' + kind)
           .on('postgres_changes', { event: '*', schema: 'public', table: TABLE(), filter: 'kind=eq.' + kind }, onRow)
           .subscribe(status => {
+            if (st.chan !== ch) return;
             if (status === 'SUBSCRIBED') {
               st.subs++;
               resync();
@@ -259,6 +261,7 @@ window.MKM_STORE = (() => {
               if (st.err) st.err(Object.assign(new Error('realtime ' + status), { code: 'unavailable' }));
             }
           });
+        st.chan = ch;
       }
       const col = {
         onSnapshot(cb, err) {
@@ -320,6 +323,14 @@ window.MKM_STORE = (() => {
           } catch (e) {}
           st.chan = null;
           subscribe();
+        },
+        park() {
+          const ch = st.chan;
+          if (!ch) return;
+          st.chan = null;
+          try {
+            client.removeChannel(ch);
+          } catch (e) {}
         }
       };
       cols.set(kind, col);
@@ -354,9 +365,25 @@ window.MKM_STORE = (() => {
     /* 12-02 망령 「줄일 방도가 어떻게 없나」(Supabase 전송량): 창이 다시 보일 때마다 종류마다 「바뀐 것 + id 목록 전부」를 다시 받고 있었다(id 목록만 하루 6,000건) —
       ① 잠깐(AWAY_MIN_MS 미만) 가렸다 돌아온 것은 실시간이 그대로 붙어 있으니 다시 받지 않는다 ② 지워진 것 찾기용 id 목록은 종류마다 IDS_GAP_MS 에 한 번만(지움은 실시간 DELETE 로도 온다) */
     let hiddenAt = 0;
+    /* 12-02 망령 「계속 계속 해봐」(Supabase 전송량 · 실시간): 가려 둔 창도 남이 고칠 때마다 문서 전체를 실시간으로 받고 있었다(일주일 실시간 변경 14만 건) —
+      PARK_MS 넘게 가려 둔 창은 실시간 구독을 떼고, 다시 보일 때 붙이면서 그 사이 바뀐 것만 받는다. 떼는 동안의 CLOSED 는 끊김으로 보지 않는다(subscribe 의 st.chan 확인) */
+    let parkTimer = null;
+    let parked = false;
+    const parkAll = () => {
+      if (document.visibilityState === 'visible') return;
+      parked = true;
+      for (const c of cols.values()) c.park();
+    };
     document.addEventListener('visibilitychange', () => {
+      clearTimeout(parkTimer);
       if (document.visibilityState !== 'visible') {
         hiddenAt = Date.now();
+        parkTimer = setTimeout(parkAll, PARK_MS);
+        return;
+      }
+      if (parked) {
+        parked = false;
+        for (const c of cols.values()) c.resub();
         return;
       }
       if (!hiddenAt || Date.now() - hiddenAt >= AWAY_MIN_MS) resyncAll();
