@@ -13747,7 +13747,7 @@ function refreshAll() {
   }
   if (S.ui.tab === 'rule') {
     const f = $('#ruleFrame');
-    if (f && !f.getAttribute('src')) f.src = 'rulebook.html?v=202611201130hl';
+    if (f && !f.getAttribute('src')) f.src = 'rulebook.html?v=202612011935mh';
     requestAnimationFrame(fitLog);
     return;
   }
