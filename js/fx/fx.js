@@ -1290,42 +1290,19 @@ window.OM_FX = (() => {
     }
     return '';
   }
-  /* 12-01 망령 「「필드 : 그래스필드」일 때 『와일드』 이외의 회복을 대미지로 반전한다 — 이런 회복 반전류」: 그 글(포텐셜 · 전용 · 특성 · 트레이너 고유 = 미궁 포텐셜)을 가진 쪽이 필드 위에 있고 그 필드면,
-     『X』 이외(역할 계열이 X 가 아닌) 포켓몬이 받는 「회복」은 같은 양의 대미지가 된다(회복봉인이어도 받는다 — 상태 DB 글). 드레인은 글에 없어 그대로. 돌려줌: 출처 글 또는 '' */
-  const HEALINV_RE =
-    /「필드\s*[:：]\s*([^」]+)」\s*(?:일|인)\s*때\s*(?:『([^』]+)』\s*이외의\s*)?(?:모든\s*)?(?:포켓몬의\s*)?「?회복」?을\s*(?:대미지|피해)로\s*반전/;
-  function healInv(m, b0) {
-    const b = b0 || RUNB || (((window.OM_APP || {}).ST || {}).state || {}).battle || {};
-    const t = String(((b.field || {}).terrain || {}).type || '')
-      .replace(/\s/g, '')
-      .replace(/필드$/, '');
-    if (!m || !t) return '';
-    const fams = new Set(rolesDef(m).flatMap(roleFams));
-    for (const x of Object.values(b.mons || {})) {
-      if (!x || !x.entry || !x.hp || +x.hp.cur <= 0) continue;
-      const src = [
-        ...(x.pots || []).filter(q => q && q.eff),
-        ...(x.excl ? [x.excl] : []),
-        ...(x.exclX || []),
-        { name: x.ability, eff: x.abilityEff },
-        ...(((b.trainers || {})[x.tid] || {}).unique || [])
-      ];
-      for (const q of src) {
-        const r = String((q && q.eff) || '').match(HEALINV_RE);
-        if (!r) continue;
-        if (r[1].replace(/\s/g, '').replace(/필드$/, '') !== t) continue;
-        if (r[2] && fams.has(roleFam(r[2]))) continue;
-        return `${x.name} 『${String(q.name || '').replace(/[『』]/g, '')}』`;
-      }
-    }
-    return '';
+  /* 12-01 망령 「능력반전처럼 회복반전도 상태변화로 만들고 자동화」: 「회복반전」(HealInv) 상태인 포켓몬이 받는 회복 · 드레인은 같은 양의 대미지가 된다.
+     누구든 걸리면 반전(『와일드』 제외 없음) · 「회복봉인」과 같이 걸리면 회복 자체가 없으므로 반전도 없다 · 반전 대미지로 빈사가 된다. 돌려줌: 반전이면 '「회복반전」', 아니면 '' */
+  function healInv(m) {
+    const st = (m && m.states) || {};
+    return st.HealInv && !st.HealBlock ? '「회복반전」' : '';
   }
-  /* 반전된 회복을 대미지로 적용한다(효과 구문의 회복 · 꿀꺽). 돌려줌: 깎인 양 */
+  /* 반전된 회복을 대미지로 적용한다(효과 구문의 회복 · 드레인 · 꿀꺽). 돌려줌: 깎인 양 */
   function healInvHit(m, v, L, name, by) {
     const d = Math.max(0, Math.min(+v || 0, m.hp.cur));
     m.hp.latest = m.hp.cur;
     m.hp.cur -= d;
-    L.push(`${m.name} 「${name}」 — ${by}: 회복이 대미지로 반전 −${d} (HP ${m.hp.cur}/${m.hp.max})`);
+    L.push(`${m.name} 「${name}」 — ${by}: 회복이 대미지로 반전 −${d} (HP ${m.hp.cur}/${m.hp.max})${m.hp.cur <= 0 ? ' 빈사!' : ''}`);
+    if (m.hp.cur <= 0) m.entry = '';
     return d;
   }
   function fieldNow() {
@@ -2253,6 +2230,10 @@ window.OM_FX = (() => {
         }
         case 'state': {
           const en = stEn(op.state) || op.state;
+          if (op.whl) {
+            L.push(...whileStateAdd(b, self, en, op, name));
+            break;
+          }
           const ts = await targets(b, self, op.tgt, ctx);
           for (const m of ts) L.push(setState(m, en, op.count, op.forced, self, name, op.fireOk ? { fireOk: 1 } : null));
           break;
@@ -2319,7 +2300,7 @@ window.OM_FX = (() => {
                 stop = true;
                 continue;
               }
-              if (healInv(m, b)) healInvHit(m, frac(m.hp.max, ['1/4', '1/2', '1/1'][cur - 1]), L, name, healInv(m, b));
+              if (healInv(m)) healInvHit(m, frac(m.hp.max, ['1/4', '1/2', '1/1'][cur - 1]), L, name, healInv(m));
               else if ((m.states || {}).HealBlock) L.push(`${m.name} 「회복봉인」이라 회복하지 못함`);
               else if (noHeal(m, 'heal', b)) L.push(`${m.name} ${noHeal(m, 'heal', b)} — 회복이 발동하지 않는다`);
               else {
@@ -2353,7 +2334,7 @@ window.OM_FX = (() => {
           const ts = await targets(b, self, op.tgt || 'self', ctx);
           for (const m of ts) {
             {
-              const inv = healInv(m, b);
+              const inv = healInv(m);
               if (inv && !(op.ytype && !typesOf(m).includes(op.ytype))) {
                 healInvHit(m, op.value === 'full' ? m.hp.max : frac(m.hp.max, op.value), L, name, inv);
                 continue;
@@ -2447,6 +2428,7 @@ window.OM_FX = (() => {
                 );
                 if (self.hp.cur <= 0) self.entry = '';
               } else if (hasSt(self, 'HealBlock')) L.push(`${self.name} 「회복봉인」이라 드레인 회복 없음`);
+              else if (healInv(self)) healInvHit(self, d, L, name, healInv(self));
               else if (noHeal(self, 'drain', b)) L.push(`${self.name} ${noHeal(self, 'drain', b)} — 드레인이 발동하지 않는다`);
               else {
                 const hc = healCut(self, d);
@@ -5376,12 +5358,8 @@ window.OM_FX = (() => {
     RUNB = b;
     try {
       for (const e of F.whiles) {
-        let ok = false;
-        try {
-          ok = xOk(e.c || {}, m, null, null) && dynOk(e.c || {}, m, null, {});
-        } catch (_) {
-          ok = false;
-        }
+        if (e.kind === 'state') continue;
+        const ok = whileOk(e, m);
         const cs = condStr(e.c || {}).trim();
         if (ok && !e.on) {
           e.on = 1;
@@ -5441,7 +5419,86 @@ window.OM_FX = (() => {
     const L = [];
     for (const m of Object.values((b && b.mons) || {}))
       if (m && m.entry && m.fx && Array.isArray(m.fx.whiles) && m.fx.whiles.length) L.push(...whileOne(b, m));
+    L.push(...whileStates(b));
     return L;
+  }
+  /* 12-01 망령 「회복반전도 상태변화로」: 「상태 X [대상] [조건] 동안」 — 건 포켓몬(주인)이 필드 위에 있고 조건이 맞는 동안, 대상(자신 · 아군전체 · 상대전체 · 전체 · 자신이외)에게 그 상태를 걸어 둔다.
+     나중에 나온 포켓몬에게도 걸고, 조건이 풀리거나 주인이 떠나면 이 줄이 건 상태만 푼다(m.fx.wst 에 표시 — 다른 길로 걸린 같은 상태는 건드리지 않는다) */
+  const WHILE_TGT = {
+    self: (m, o, same) => m.id === o.id,
+    ally: (m, o, same) => same,
+    allyx: (m, o, same) => same && m.id !== o.id,
+    enemy: (m, o, same) => !same,
+    others: (m, o) => m.id !== o.id,
+    all: () => true
+  };
+  function whileOk(e, m) {
+    try {
+      return xOk(e.c || {}, m, null, null) && dynOk(e.c || {}, m, null, {});
+    } catch (_) {
+      return false;
+    }
+  }
+  /* 지금 걸려 있어야 하는 것: 포켓몬 id → { 상태: 출처 글 } */
+  function whileStateWant(b, live) {
+    const want = {};
+    for (const o of live) {
+      for (const e of ((o.fx || {}).whiles || []).filter(x => x.kind === 'state')) {
+        const hit = WHILE_TGT[e.tgt];
+        if (!hit || !whileOk(e, o)) continue;
+        const by = `${o.name} 「${String(e.name).replace(/[『』]/g, '')}」`;
+        for (const m of live) {
+          if (!hit(m, o, teamOf(b, m) === teamOf(b, o)) || immuneHit(m, e.st, o)) continue;
+          want[m.id] = want[m.id] || {};
+          want[m.id][e.st] = want[m.id][e.st] || by;
+        }
+      }
+    }
+    return want;
+  }
+  function whileStates(b) {
+    const L = [];
+    const mons = Object.values((b && b.mons) || {}).filter(Boolean);
+    if (!mons.some(m => m.fx && (m.fx.wst || (m.fx.whiles || []).some(e => e.kind === 'state')))) return L;
+    const prev = RUNB;
+    RUNB = b;
+    try {
+      const want = whileStateWant(
+        b,
+        mons.filter(m => m.entry && alive(m))
+      );
+      for (const m of mons) {
+        const need = want[m.id] || {};
+        const mine = (m.fx && m.fx.wst) || {};
+        for (const en of Object.keys(mine)) {
+          if (need[en]) continue;
+          const by = mine[en];
+          if (m.states) delete m.states[en];
+          delete m.fx.wst[en];
+          if (m.entry && alive(m)) L.push(`${m.name} 「${stKo(en)}」 해제 (${by} — 조건이 풀림)`);
+        }
+        for (const en of Object.keys(need)) {
+          m.states = m.states || {};
+          if (m.states[en]) continue;
+          m.states[en] = 1000;
+          fx(m).wst = Object.assign(fx(m).wst || {}, { [en]: need[en] });
+          L.push(`${m.name} 「${stKo(en)}」 (${need[en]} — 조건이 맞는 동안)`);
+        }
+      }
+    } finally {
+      RUNB = prev;
+    }
+    return L;
+  }
+  function whileStateAdd(b, self, en, op, name) {
+    const F = fx(self);
+    const key = 's:' + name + ':' + en;
+    F.whiles = (F.whiles || []).filter(e => e.key !== key);
+    F.whiles.push({ key, kind: 'state', st: en, tgt: op.tgt, c: op.wc || {}, name });
+    const r = whileStates(b);
+    return r.length
+      ? r
+      : [`${self.name} 「${name}」 — 조건(${condStr(op.wc || {}).trim()})이 맞는 동안 「${stKo(en)}」 (지금은 아님 · 이미 걸려 있음)`];
   }
   /* 11-10 「…일 때 동안」: 줄에서 조건 토큰 · 「동안」을 떼어 낸다 (특성 · 종족치변경 · 포텐셜무효 줄) — 조건이 맞는 동안만 걸리고, 안 맞게 되면 원래대로 (빈사 · 교대 · 부활 · 소지품이 바뀔 때마다 웹툴이 다시 본다) */
   function pullWhile(words) {
@@ -6737,6 +6794,7 @@ window.OM_FX = (() => {
       for (const e of F.whiles) if (e.on && e.kind === 'off' && m.potOff) delete m.potOff[e.nm];
       F.whiles = [];
     }
+    delete F.wst;
     /* 11-10 「동안」 효과도 같이 (특성 · 종족치는 아래에서 되돌림) */ if (F.bases && F.bases.length) {
       F.bases = [];
       baseSync(m);
@@ -7354,6 +7412,12 @@ window.OM_FX = (() => {
       }
       case '상태': {
         const state = takeState(words);
+        if (words.includes('동안')) {
+          const W = pullWhile(words);
+          const tgt = tgtOf(words) || 'all';
+          if (!WHILE_TGT[tgt]) return { k: '?', raw: line, why: '「동안」 상태 줄의 대상은 자신 · 아군전체 · 상대전체 · 전체 가운데 하나' };
+          return { k: 'state', state, tgt, whl: 1, wc: W.c };
+        }
         const forced = has('강제');
         const tl = turns();
         const op0 = { k: 'state', state, tgt: tgtOf(words) || 'enemy1', count: tl != null ? tl : -1, forced: forced ? 1 : 0 };
@@ -8704,7 +8768,8 @@ window.OM_FX = (() => {
           break;
         }
         case 'state':
-          L.push('상태 ' + stKoW(op.state) + tga(op.tgt) + (op.count > 0 ? ' ' + op.count + '턴' : '') + (op.forced ? ' 강제' : ''));
+          if (op.whl) L.push('상태 ' + stKoW(op.state) + tga(op.tgt) + condStr(op.wc || {}) + ' 동안');
+          else L.push('상태 ' + stKoW(op.state) + tga(op.tgt) + (op.count > 0 ? ' ' + op.count + '턴' : '') + (op.forced ? ' 강제' : ''));
           break;
         case 'statefx':
           L.push('상태확률 ' + stKoW(op.state) + ' ' + op.chance + '%' + tga(op.tgt) + (op.pick === 'one' ? ' 1체' : ''));

@@ -17,3 +17,11 @@ window.OM_DB.states={"v":1,"groups":[{"l":"상태 이상","s":["Poison","Toxic",
  var g=(S.groups||[]).find(function(x){return x.l==='자신'});if(g){var i=g.s.indexOf('Guts');['NoSelfHit','ParaSpeed'].forEach(function(k){if(g.s.indexOf(k)<0)g.s.splice(i<0?g.s.length:i+1,0,k)})}})();
 /* 11-19 망령 「에리어를 이동할 수 없게 되는 "고정" 상태변화 만들자」: 고정(AreaLock) — 에리어를 이동할 수 없다. 교대는 에리어 이동이 아니라(11-14) 그대로 된다. 웹툴 areaSwap 이 막음(고정인 포켓몬과 자리를 바꾸는 것도). 변환기와 따로 덧붙인다 */
 (function(){var S=window.OM_DB&&window.OM_DB.states;if(!S||!S.st||S.st.AreaLock)return;S.st.AreaLock={ko:'고정',img:'AreaLock.webp',min:1000,max:1000,roll:'',abn:0,neg:1,bat:0,prog:'turn',desc:['에리어를 이동할 수 없습니다. (에리어 교대로 자리를 바꾸는 것도 할 수 없습니다.)','통상 교대 · 강제 교대는 에리어 이동이 아니므로 할 수 있습니다.','교대로 필드를 떠나면 해제됩니다.'],memo:''};var g=(S.groups||[]).find(function(x){return x.l==='교대 관련'});if(g&&g.s.indexOf('AreaLock')<0)g.s.push('AreaLock')})();
+
+/* 12-01 망령 「능력반전처럼 회복반전도 상태변화로 만들고 자동화」: 회복반전(HealInv) — 받는 회복 · 드레인이 같은 양의 대미지가 된다. 누구든 걸리면 반전 · 회복봉인과 같이면 회복 자체가 없어 반전도 없음 · 반전 대미지로 빈사. 판정은 fx healInv 한 곳.
+   12-01 망령 「상태변화에 착란 추가. 난동부리기처럼 내보내는 대상이 랜덤이 되는 상태변화(아군도 포함). 턴 수는 혼란과 비슷」: 착란(Derange) — 혼란처럼 행동한 횟수로 센다(1~4). 대상은 웹툴 공격 창이 자신을 뺀 필드 위 전체에서 고른다. 변환기와 따로 덧붙인다 */
+(function(){var S=window.OM_DB&&window.OM_DB.states;if(!S||!S.st)return;
+ var add={HealInv:{g:'멘탈 효과',after:'HealBlock',d:{ko:'회복반전',img:'HealInv.webp',min:1000,max:1000,roll:'',abn:0,neg:1,bat:1,prog:'turn',desc:['「HP」를 회복하는 효과를 받으면 회복하는 대신 같은 양의 대미지를 받습니다. (「드레인」 포함)','반전된 대미지로 빈사가 될 수 있습니다.','「회복봉인」 상태라면 회복 자체가 발생하지 않으므로 반전 대미지도 받지 않습니다.'],memo:''}},
+  Derange:{g:'행동 방해',after:'Confusion',d:{ko:'착란',img:'Derange.webp',min:1,max:4,roll:'',abn:0,neg:1,bat:1,prog:'move',desc:['내보내는 기술의 대상이 랜덤이 됩니다. (자신을 뺀 필드 위의 포켓몬 — 아군도 포함)','대상이 여럿이거나 자신 · 진영이 대상인 기술은 그대로 내보냅니다.','상태 이상은 아닙니다.'],memo:''}}};
+ for(var k in add){if(!S.st[k])S.st[k]=add[k].d;var g=(S.groups||[]).find(function(x){return x.l===add[k].g});if(g&&g.s.indexOf(k)<0){var i=g.s.indexOf(add[k].after);g.s.splice(i<0?g.s.length:i+1,0,k)}}
+ var hb=S.st.HealBlock;if(hb&&hb.desc&&/반전되었다면 피해를 받습니다/.test(hb.desc[1]||''))hb.desc[1]='「회복반전」 상태여도 회복 자체가 발생하지 않으므로 반전 피해를 받지 않습니다.'})();
