@@ -95,6 +95,8 @@ window.MKM_STORE = (() => {
         } catch (e) {}
     }
     /* since(ISO 시각)를 주면 그 뒤에 고쳐진 행만 (10-23 이그레스: 다시 맞출 때 그림 든 시트까지 전부 받지 않게) */
+    const IDS_GAP_MS = 600000;
+    const AWAY_MIN_MS = 30000;
     async function fetchAll(kind, since) {
       const out = [];
       let from = 0;
@@ -181,7 +183,10 @@ window.MKM_STORE = (() => {
             /* 10-23 이그레스: 마지막으로 본 수정 시각 1분 전부터 바뀐 행만 받고, 지워진 행은 id 목록으로 찾는다. 본 적이 없으면 전부 */
             const since = st.at ? new Date(st.at - 60000).toISOString() : null;
             const rows = await fetchAll(kind, since);
-            const ids = since ? new Set(await fetchIds(kind)) : null;
+            const idsDue = since && Date.now() - (st.idsAt || 0) >= IDS_GAP_MS;
+            const ids = idsDue ? new Set(await fetchIds(kind)) : null;
+            if (idsDue) st.idsAt = Date.now();
+            const sweep = !since || idsDue;
             const got = new Set(),
               ch = [];
             for (const r of rows) {
@@ -190,7 +195,7 @@ window.MKM_STORE = (() => {
               const c = apply(r.id, r.data || {});
               if (c) ch.push(c);
             }
-            for (const id of [...st.cache.keys()])
+            for (const id of sweep ? [...st.cache.keys()] : [])
               if (!(ids ? ids.has(id) : got.has(id))) {
                 const c = remove(id);
                 if (c) ch.push(c);
@@ -346,8 +351,15 @@ window.MKM_STORE = (() => {
     const resyncAll = () => {
       for (const c of cols.values()) c.resync();
     };
+    /* 12-02 망령 「줄일 방도가 어떻게 없나」(Supabase 전송량): 창이 다시 보일 때마다 종류마다 「바뀐 것 + id 목록 전부」를 다시 받고 있었다(id 목록만 하루 6,000건) —
+      ① 잠깐(AWAY_MIN_MS 미만) 가렸다 돌아온 것은 실시간이 그대로 붙어 있으니 다시 받지 않는다 ② 지워진 것 찾기용 id 목록은 종류마다 IDS_GAP_MS 에 한 번만(지움은 실시간 DELETE 로도 온다) */
+    let hiddenAt = 0;
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') resyncAll();
+      if (document.visibilityState !== 'visible') {
+        hiddenAt = Date.now();
+        return;
+      }
+      if (!hiddenAt || Date.now() - hiddenAt >= AWAY_MIN_MS) resyncAll();
     });
     window.addEventListener('online', resyncAll);
     /* 11-03: 실시간 채널을 다시 붙이고(끊긴 것은 떼고) 전부 다시 맞춘다 — 「다시 연결」 */
