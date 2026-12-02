@@ -1,9 +1,9 @@
 /* ---------- 소지품 아이콘 (2026-12-02 망령 「DB에 그거 첨부시키면 장착칸이나 출력할 때 이미지도 볼 수 있게」) ----------
    소지품 이름 → 작은 그림. 제작기 · 웹툴 · 세션 노트가 이 파일 하나를 같이 불러 쓴다(window.MK_ITEMICON).
    - 원작에 있는 소지품: 공개 스프라이트 모음(PokeAPI/sprites)을 주소로 불러 쓴다 — 파일을 저장소에 두지 않는다.
-   - 오리지널 소지품: 제작기 저장소 img/item/ 의 직접 그린 svg.
+   - 오리지널 소지품: 제작기 저장소 img/item/ 의 png (12-02 망령이 GPT 로 뽑은 한 장을 잘라 넣음 · 128×128 투명 배경).
    - 표에 없는 이름은 그림 없이 글자만(빈 글 '').
-   새 오리지널 소지품에 그림을 붙이려면 img/item/ 에 svg 를 넣고 OWN 에 한 줄 더한다. */
+   새 오리지널 소지품에 그림을 붙이려면 img/item/ 에 png 를 넣고 OWN 에 한 줄 더한다. */
 (function () {
   const SPRITE = 'https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/items/';
   const OWN_DIR = 'https://mangryoung.github.io/mangketmon-maker/img/item/';
@@ -23,7 +23,7 @@
   function url(name) {
     const key = keyOf(name);
     if (!key || key === '-') return '';
-    if (OWN[key]) return OWN_DIR + OWN[key] + '.svg';
+    if (OWN[key]) return OWN_DIR + OWN[key] + '.png';
     if (OFFICIAL[key]) return SPRITE + OFFICIAL[key] + '.png';
     return '';
   }
