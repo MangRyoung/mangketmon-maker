@@ -171,7 +171,7 @@ function dbResults() {
          c === D.eff
            ? `<td class="ef"><div class="efc">${rich(r[c])}</div></td>`
            : c === D.key
-             ? `<td class="b">${esc(r[c])}${k !== 'abil' && S.custom[k].includes(r[c]) ? ' <span class="kindb">오리지널</span>' : ''}${k === 'moves' && mvOldOnly(r) ? ' <span class="kindb">올드 전용</span>' : ''}</td>`
+             ? `<td class="b">${k === 'items' ? itemIco(r[c]) : ''}${esc(r[c])}${k !== 'abil' && S.custom[k].includes(r[c]) ? ' <span class="kindb">오리지널</span>' : ''}${k === 'moves' && mvOldOnly(r) ? ' <span class="kindb">올드 전용</span>' : ''}</td>`
              : k === 'abil' && c === 5
                ? `<td>${abKindChip(r)}</td>`
                : k === 'cards' && c === 6

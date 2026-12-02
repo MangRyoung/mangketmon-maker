@@ -489,7 +489,7 @@ function rowHTML(kind, r, sel) {
   if (kind === 'abil')
     return `<div tabindex="0" role="button" data-kbd class="pkr ${sel ? 'sel' : ''}" data-pick="${esc(r[1])}"><div><div class="t1"><b>${esc(r[1])}</b>${r[3] === 'O' ? '<span class="kindb">틀깨기 대상</span>' : ''}${r[4] === 'O' ? '<span class="kindb">방호</span>' : ''}${abKindChip(r)}${fxRmChip('trait', r[1])}</div><div class="t2">${rich(r[2])}</div>${r[6] ? `<div class="t2 muted small">비고 · ${esc(r[6])}</div>` : ''}</div><div class="meta">소켓 <b>${esc(r[0])}</b></div></div>`;
   if (kind === 'items')
-    return `<div tabindex="0" role="button" data-kbd class="pkr ${sel ? 'sel' : ''}" data-pick="${esc(r[1])}"><div><div class="t1"><b>${esc(r[1])}</b><span class="kindb">${esc(r[0])}</span>${r[3] === 'O' ? '<span class="kindb">소모</span>' : ''}${ilockChip(r[1])}${fxRmChip('item', r[1])}</div><div class="t2">${rich(r[4])}${r[6] && r[6] !== '-' ? ` <span class="faint">· ${esc(r[6])}</span>` : ''}</div></div><div class="meta">소켓 <b>${esc(r[5])}</b></div></div>`;
+    return `<div tabindex="0" role="button" data-kbd class="pkr ${sel ? 'sel' : ''}" data-pick="${esc(r[1])}"><div><div class="t1">${itemIco(r[1])}<b>${esc(r[1])}</b><span class="kindb">${esc(r[0])}</span>${r[3] === 'O' ? '<span class="kindb">소모</span>' : ''}${ilockChip(r[1])}${fxRmChip('item', r[1])}</div><div class="t2">${rich(r[4])}${r[6] && r[6] !== '-' ? ` <span class="faint">· ${esc(r[6])}</span>` : ''}</div></div><div class="meta">소켓 <b>${esc(r[5])}</b></div></div>`;
   if (kind === 'old') {
     const tot = r.slice(11, 17).reduce((a, b) => a + (+b || 0), 0);
     return `<div tabindex="0" role="button" data-kbd class="pkr ${sel ? 'sel' : ''}" data-pick="${esc(r[1])}"><div><div class="t1">${tchip(r[3])}${tchip(r[4])}<b>${esc(r[1])}</b>${r[10] === 'O' ? '<span class="kindb">메가</span>' : ''}<span class="kindb">${esc(r[0])}</span></div><div class="t2">${[
@@ -507,6 +507,9 @@ function rowHTML(kind, r, sel) {
     return `<div tabindex="0" role="button" data-kbd class="pkr" data-pick="${esc(r[4])}"><div><div class="t1"><b>${esc(r[4])}</b><span class="kindb">${esc(r[1])}</span></div><div class="t2">${esc(r[5])}</div></div><div class="meta">${esc(r[3])} −${esc(r[6])}</div></div>`;
   return `<div tabindex="0" role="button" data-kbd class="pkr ${sel ? 'sel' : ''}" data-pick="${esc(r[1])}"><div><div class="t1"><span class="kindb">${esc(r[0])}</span><b>${esc(r[1])}</b>${kind === 'pots' ? fxRmChip('pot', r[1]) : ''}</div><div class="t2">${rich(r[2])}${r[3] ? ` <span class="faint">· ${esc(r[3])}</span>` : ''}</div></div><div class="meta"></div></div>`;
 }
+/* 12-02 망령 「DB에 그거 첨부시키면 장착칸이나 출력할 때 이미지도 볼 수 있게」: 소지품 이름 앞의 작은 그림 (js/itemicon.js · 그림 없으면 빈 글) */
+const itemIco = name => (window.MK_ITEMICON ? window.MK_ITEMICON.html(name) : '');
+
 /* ---------- 소지품 해금 표: [장소, 품목(쉼표), 조건 메모, '열림'|'잠김'] ---------- */
 function ilockMap() {
   const mp = new Map();

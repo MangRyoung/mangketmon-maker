@@ -5899,7 +5899,7 @@ function rowHTML(kind, r, sel) {
   if (kind === 'abil')
     return `<div tabindex="0" role="button" data-kbd class="pkr ${sel ? 'sel' : ''}" data-pick="${esc(r[1])}"><div><div class="t1"><b>${esc(r[1])}</b>${r[3] === 'O' ? '<span class="kindb">틀깨기 대상</span>' : ''}${r[4] === 'O' ? '<span class="kindb">방호</span>' : ''}${abKindChip(r)}${fxRmChip('trait', r[1])}</div><div class="t2">${rich(r[2])}</div>${r[6] ? `<div class="t2 muted small">비고 · ${esc(r[6])}</div>` : ''}</div><div class="meta">소켓 <b>${esc(r[0])}</b></div></div>`;
   if (kind === 'items')
-    return `<div tabindex="0" role="button" data-kbd class="pkr ${sel ? 'sel' : ''}" data-pick="${esc(r[1])}"><div><div class="t1"><b>${esc(r[1])}</b><span class="kindb">${esc(r[0])}</span>${r[3] === 'O' ? '<span class="kindb">소모</span>' : ''}${ilockChip(r[1])}${fxRmChip('item', r[1])}</div><div class="t2">${rich(r[4])}${r[6] && r[6] !== '-' ? ` <span class="faint">· ${esc(r[6])}</span>` : ''}</div></div><div class="meta">소켓 <b>${esc(r[5])}</b></div></div>`;
+    return `<div tabindex="0" role="button" data-kbd class="pkr ${sel ? 'sel' : ''}" data-pick="${esc(r[1])}"><div><div class="t1">${itemIco(r[1])}<b>${esc(r[1])}</b><span class="kindb">${esc(r[0])}</span>${r[3] === 'O' ? '<span class="kindb">소모</span>' : ''}${ilockChip(r[1])}${fxRmChip('item', r[1])}</div><div class="t2">${rich(r[4])}${r[6] && r[6] !== '-' ? ` <span class="faint">· ${esc(r[6])}</span>` : ''}</div></div><div class="meta">소켓 <b>${esc(r[5])}</b></div></div>`;
   if (kind === 'old') {
     const tot = r.slice(11, 17).reduce((a, b) => a + (+b || 0), 0);
     return `<div tabindex="0" role="button" data-kbd class="pkr ${sel ? 'sel' : ''}" data-pick="${esc(r[1])}"><div><div class="t1">${tchip(r[3])}${tchip(r[4])}<b>${esc(r[1])}</b>${r[10] === 'O' ? '<span class="kindb">메가</span>' : ''}<span class="kindb">${esc(r[0])}</span></div><div class="t2">${[
@@ -5917,6 +5917,9 @@ function rowHTML(kind, r, sel) {
     return `<div tabindex="0" role="button" data-kbd class="pkr" data-pick="${esc(r[4])}"><div><div class="t1"><b>${esc(r[4])}</b><span class="kindb">${esc(r[1])}</span></div><div class="t2">${esc(r[5])}</div></div><div class="meta">${esc(r[3])} −${esc(r[6])}</div></div>`;
   return `<div tabindex="0" role="button" data-kbd class="pkr ${sel ? 'sel' : ''}" data-pick="${esc(r[1])}"><div><div class="t1"><span class="kindb">${esc(r[0])}</span><b>${esc(r[1])}</b>${kind === 'pots' ? fxRmChip('pot', r[1]) : ''}</div><div class="t2">${rich(r[2])}${r[3] ? ` <span class="faint">· ${esc(r[3])}</span>` : ''}</div></div><div class="meta"></div></div>`;
 }
+/* 12-02 망령 「DB에 그거 첨부시키면 장착칸이나 출력할 때 이미지도 볼 수 있게」: 소지품 이름 앞의 작은 그림 (js/itemicon.js · 그림 없으면 빈 글) */
+const itemIco = name => (window.MK_ITEMICON ? window.MK_ITEMICON.html(name) : '');
+
 /* ---------- 소지품 해금 표: [장소, 품목(쉼표), 조건 메모, '열림'|'잠김'] ---------- */
 function ilockMap() {
   const mp = new Map();
@@ -11522,13 +11525,13 @@ function pokeCardHTML(t, p, ed) {
     <div class="pcd-tags"><span class="chips">${tchip(p.t1)}${tchip(p.t2)}${tchip(p.t3)}</span>${E('types', null, '타입 · 테라 · 알그룹 고치기')}${p.tera && p.tera !== '-' ? `<span class="pcd-k">테라</span><span class="chips">${tchip(p.tera)}</span>` : ''}${[p.egg1, p.egg2].some(x => x && x !== '-') ? `<span class="pcd-k">알그룹</span><span class="pcd-v">${esc([p.egg1, p.egg2].filter(x => x && x !== '-').join(' · '))}</span>` : ''}</div>
    </div></div>${t.name ? `<div class="pcd-trn"><span class="pcd-k">트레이너</span><b>${esc(t.name)}</b></div>` : ''}${awOf(t, p) ? `<div class="pcd-aw"><span class="tpaw ${awOf(t, p)}">${esc(AW_LAB[awOf(t, p)])}</span>${misagPenHTML(t, 'pcd')}</div>` : ''}
   <div class="pcd-ab"><span class="pcd-k">특성</span><b>${esc(p.ability || '-')}</b>${E('abil', null, '특성 고르기')}${ab ? `<div class="pcd-e">${fxTxt(ab[2])}</div>` : ''}</div>
-  ${p.item || ed ? `<div class="pcd-ab"><span class="pcd-k">도구</span><b>${esc(p.item || '-')}</b>${E('item', null, '도구 고르기')}${ed && p.item ? E('itemx', null, '도구 빼기', 'del') : ''}${it ? `<div class="pcd-e">${fxTxt(it[4])}</div>` : ''}</div>` : ''}${(
+  ${p.item || ed ? `<div class="pcd-ab"><span class="pcd-k">도구</span>${itemIco(p.item)}<b>${esc(p.item || '-')}</b>${E('item', null, '도구 고르기')}${ed && p.item ? E('itemx', null, '도구 빼기', 'del') : ''}${it ? `<div class="pcd-e">${fxTxt(it[4])}</div>` : ''}</div>` : ''}${(
     p.items2 || []
   )
     .filter(x => x.item)
     .map(x => {
       const r = itemRow(x);
-      return `<div class="pcd-ab"><span class="pcd-k">도구</span><b>${esc(x.item)}</b>${r ? `<div class="pcd-e">${fxTxt(r[4])}</div>` : ''}</div>`;
+      return `<div class="pcd-ab"><span class="pcd-k">도구</span>${itemIco(x.item)}<b>${esc(x.item)}</b>${r ? `<div class="pcd-e">${fxTxt(r[4])}</div>` : ''}</div>`;
     })
     .join('')}
   <div class="pcd-st">${STATS.map((sn, i) => {
@@ -13290,10 +13293,10 @@ function baseTab(t, ti, p, pi, P) {
   </div>
   <div class="fgrid" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
    <div class="lbl">특성<div class="abrow"><button class="pickbtn" data-act="pickAbil" data-i="${ti}" data-j="${pi}">${p.ability ? `<b>${esc(p.ability)}</b><span class="sp"></span><span class="faint small">${nz(p.abSockOv) ? `소켓 ${esc(p.abSockOv)} <span title="직접 지정 — DB ${ab ? esc(ab[0]) : '없음'}">(직접)</span>` : ab ? '소켓 ' + esc(ab[0]) : 'DB에 없음'}</span>` : '<span class="ph0">특성 검색…</span>'}</button><label class="absock small muted" title="이 포켓몬만 특성 소켓을 직접 정해요 (비우면 특성 DB 값). 계산 종족치의 특성 TO 에 들어가요">소켓${inp(P + '.abSockOv', p.abSockOv, { w: '48px', num: 1, ph: ab ? String(ab[0]) : '-' })}</label></div></div>
-   <div class="lbl">소지품<button class="pickbtn" data-act="pickItem" data-i="${ti}" data-j="${pi}">${p.item ? `<b>${esc(p.item)}</b>${ilockChip(p.item)}<span class="sp"></span><span class="faint small">${own ? '오리지널 · 시트에만' : it ? '소켓 ' + esc(it[5]) : 'DB에 없음'}</span>` : '<span class="ph0">소지품 검색…</span>'}</button></div>
+   <div class="lbl">소지품<button class="pickbtn" data-act="pickItem" data-i="${ti}" data-j="${pi}">${p.item ? `${itemIco(p.item)}<b>${esc(p.item)}</b>${ilockChip(p.item)}<span class="sp"></span><span class="faint small">${own ? '오리지널 · 시트에만' : it ? '소켓 ' + esc(it[5]) : 'DB에 없음'}</span>` : '<span class="ph0">소지품 검색…</span>'}</button></div>
   </div>
   ${ab ? `<div class="effbox"><b>${esc(p.ability)}</b> ${rich(ab[2])}<span class="fxrow">${fxAutoBtn(p, 'trait', p.ability, ti, pi)}</span></div>` : p.ability ? `<div class="effbox">DB에 없는 특성입니다. ${ME.gm ? `<button class="btn sm" data-act="newAbil" data-i="${ti}" data-j="${pi}">이 이름으로 오리지널 특성 만들기 (DB)</button>` : '「DB」 탭의 특성 DB 에서 만든다.'}<span class="fxrow">${fxAutoBtn(p, 'trait', p.ability, ti, pi)}</span></div>` : ''}
-  ${it ? `<div class="effbox"><b>${esc(p.item)}</b> ${rich(it[4])} ${own ? `<span class="faint">· 오리지널 (이 포켓몬만 · DB 에 없음)${it[3] === 'O' ? ' · 소모품' : ''}</span> <button class="btn sm" data-act="ownItem" data-i="${ti}" data-j="${pi}">수정</button>` : it[6] && it[6] !== '-' ? `<span class="faint">· ${esc(it[6])}</span>` : ''}<span class="fxrow">${fxAutoBtn(p, 'item', p.item, ti, pi)}</span></div>` : p.item ? `<div class="effbox"><b>${esc(p.item)}</b> DB에 없는 소지품입니다. <button class="btn sm" data-act="ownItem" data-i="${ti}" data-j="${pi}">이 포켓몬만 쓰는 오리지널로 효과 적기</button><span class="fxrow">${fxAutoBtn(p, 'item', p.item, ti, pi)}</span></div>` : ''}
+  ${it ? `<div class="effbox">${itemIco(p.item)}<b>${esc(p.item)}</b> ${rich(it[4])} ${own ? `<span class="faint">· 오리지널 (이 포켓몬만 · DB 에 없음)${it[3] === 'O' ? ' · 소모품' : ''}</span> <button class="btn sm" data-act="ownItem" data-i="${ti}" data-j="${pi}">수정</button>` : it[6] && it[6] !== '-' ? `<span class="faint">· ${esc(it[6])}</span>` : ''}<span class="fxrow">${fxAutoBtn(p, 'item', p.item, ti, pi)}</span></div>` : p.item ? `<div class="effbox"><b>${esc(p.item)}</b> DB에 없는 소지품입니다. <button class="btn sm" data-act="ownItem" data-i="${ti}" data-j="${pi}">이 포켓몬만 쓰는 오리지널로 효과 적기</button><span class="fxrow">${fxAutoBtn(p, 'item', p.item, ti, pi)}</span></div>` : ''}
   ${itemSlotsHtml(p, ti, pi)}
   ${formsHtml(t, ti, p, pi, P)}
  </div>
@@ -16557,7 +16560,7 @@ function dbResults() {
          c === D.eff
            ? `<td class="ef"><div class="efc">${rich(r[c])}</div></td>`
            : c === D.key
-             ? `<td class="b">${esc(r[c])}${k !== 'abil' && S.custom[k].includes(r[c]) ? ' <span class="kindb">오리지널</span>' : ''}${k === 'moves' && mvOldOnly(r) ? ' <span class="kindb">올드 전용</span>' : ''}</td>`
+             ? `<td class="b">${k === 'items' ? itemIco(r[c]) : ''}${esc(r[c])}${k !== 'abil' && S.custom[k].includes(r[c]) ? ' <span class="kindb">오리지널</span>' : ''}${k === 'moves' && mvOldOnly(r) ? ' <span class="kindb">올드 전용</span>' : ''}</td>`
              : k === 'abil' && c === 5
                ? `<td>${abKindChip(r)}</td>`
                : k === 'cards' && c === 6
