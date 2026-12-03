@@ -3016,7 +3016,7 @@ window.OM_FX = (() => {
               continue;
             }
             F.bases = F.bases.filter(e => e.key !== key);
-            F.bases.push({ key, name, v, until: op.turns > 0 ? (+b.turn || 0) + op.turns - 1 : -1 });
+            F.bases.push({ key, name, v, ch: op.copy ? [] : op.ch || [], until: op.turns > 0 ? (+b.turn || 0) + op.turns - 1 : -1 });
             const hp0 = m.hp ? m.hp.max : 0;
             baseSync(m);
             L.push(
@@ -3677,8 +3677,47 @@ window.OM_FX = (() => {
     'chance',
     'iuL',
     'cmults',
-    'syncx'
+    'syncx',
+    'bases'
   ]; /* 11-10: 조건부 배율도 (플라워기프트 · 새는비 — 나가면 풀리고 새로 들어온 포켓몬에게 옮겨 건다) */
+  /* 12-03 망령 「특성 : 사출 본래 효과대로 — 필드 위에 있는 한 아군의 「스피드」 종족치를 1랭크 상승」: 「있는한」 종족치변경도 나가면 풀고(baseSync) 새로 들어온 아군에게 옮긴다.
+    종족치 항목의 v 는 건 순간 그 포켓몬의 값이라, 옮길 때는 ch(바꾼 폭)로 새 포켓몬 값을 다시 셈한다 (복사:상대최고 처럼 ch 가 없는 것은 옮기지 않는다) */
+  function holdCopy(nm, list, e0) {
+    const e = JSON.parse(JSON.stringify(e0));
+    if (list !== 'bases') return e;
+    if (!Array.isArray(nm.base) || !(e.ch || []).length) return null;
+    const cur = nm.base.slice();
+    e.v = {};
+    for (const c of e.ch) {
+      const val = c.m === 'val' ? c.n : c.m === 'rank' ? RANK_LO[RANKL[c.v]] : gradeStepV(+(e.v[c.s] != null ? e.v[c.s] : cur[c.s]), c.n);
+      e.v[c.s] = Math.max(1, val);
+    }
+    return e;
+  }
+  function holdLabel(list, e) {
+    if (list === 'mults')
+      return Object.entries(e.stats || {})
+        .map(([k, v]) => (STAT_KO[k] || k) + ' ×' + v)
+        .join(' · ');
+    if (list === 'bases')
+      return (
+        '종족치 ' +
+        Object.entries(e.v || {})
+          .map(([i, v]) => BR_SK[i] + ' ' + gradeV(v))
+          .join(' · ')
+      );
+    return '효과';
+  }
+  /* 옮겨 건 항목을 그 포켓몬 값에 반영 — 배율은 m.mod 에, 종족치는 baseSync */
+  function holdApply(nm, list, e) {
+    if (list === 'bases') return baseSync(nm);
+    if (list !== 'mults') return;
+    nm.mod = nm.mod || {};
+    for (const k in e.stats || {}) {
+      nm.mod[k] = Math.round((+nm.mod[k] || 1) * (+e.stats[k] || 1) * 1000) / 1000;
+      if (Math.abs(nm.mod[k] - 1) < 0.002) delete nm.mod[k];
+    }
+  }
   function holdSnap(b) {
     const s = { mons: {}, f: JSON.parse(JSON.stringify(b.field || {})) };
     for (const id in b.mons || {}) {
@@ -3757,25 +3796,12 @@ window.OM_FX = (() => {
         const F = fx(nm);
         if ((F[h.list] || []).some(e => e.key === h.key)) continue;
         if (h.uq && uqHas(nm, h.name, x)) continue;
-        const e = JSON.parse(JSON.stringify(h.e));
+        const e = holdCopy(nm, h.list, h.e);
+        if (!e) continue;
         F[h.list].push(e);
-        if (h.list === 'mults') {
-          nm.mod = nm.mod || {};
-          for (const k in e.stats || {}) {
-            nm.mod[k] = Math.round((+nm.mod[k] || 1) * (+e.stats[k] || 1) * 1000) / 1000;
-            if (Math.abs(nm.mod[k] - 1) < 0.002) delete nm.mod[k];
-          }
-        }
+        holdApply(nm, h.list, e);
         x.holds.push(Object.assign({}, h, { mid: nm.id }));
-        L.push(
-          `${nm.name} 「${h.name}」 ${
-            h.list === 'mults'
-              ? Object.entries(e.stats || {})
-                  .map(([k, v]) => (STAT_KO[k] || k) + ' ×' + v)
-                  .join(' · ')
-              : '효과'
-          } — ${x.name}이(가) 필드에 있는 동안`
-        );
+        L.push(`${nm.name} 「${h.name}」 ${holdLabel(h.list, e)} — ${x.name}이(가) 필드에 있는 동안`);
       }
     }
     /* 「있는한」 기록이 없는 상시 효과(특성 · 포텐셜 이름으로 걸린 것)는 같은 관계의 다른 포켓몬에게 걸린 것을 본떠 건다 — 기술 효과는 옮기지 않는다 */
@@ -3801,24 +3827,11 @@ window.OM_FX = (() => {
             if ((x.holds || []).some(h => h.name === nmS && h.list)) continue;
             /* 「있는 한」 기록이 있는 효과는 위에서(【유일】까지 보고) 처리했다 */ const F = fx(nm);
             if ((F[k] || []).some(e => e.key === kk)) continue;
-            const e = JSON.parse(JSON.stringify(e0));
+            const e = holdCopy(nm, k, e0);
+            if (!e) continue;
             F[k].push(e);
-            if (k === 'mults') {
-              nm.mod = nm.mod || {};
-              for (const s2 in e.stats || {}) {
-                nm.mod[s2] = Math.round((+nm.mod[s2] || 1) * (+e.stats[s2] || 1) * 1000) / 1000;
-                if (Math.abs(nm.mod[s2] - 1) < 0.002) delete nm.mod[s2];
-              }
-            }
-            L.push(
-              `${nm.name} 「${nmS}」 ${
-                k === 'mults'
-                  ? Object.entries(e.stats || {})
-                      .map(([q, v]) => (STAT_KO[q] || q) + ' ×' + v)
-                      .join(' · ')
-                  : '효과'
-              } — ${x.name}이(가) 필드에 있는 동안`
-            );
+            holdApply(nm, k, e);
+            L.push(`${nm.name} 「${nmS}」 ${holdLabel(k, e)} — ${x.name}이(가) 필드에 있는 동안`);
           }
       }
     }
@@ -3839,6 +3852,7 @@ window.OM_FX = (() => {
           for (const e of F.mults.filter(e => e.key === h.key)) unmult(m, e);
         }
         F[h.list] = F[h.list].filter(e => e.key !== h.key);
+        if (h.list === 'bases') baseSync(m);
       } else if (h.st && m && m.states) delete m.states[h.st];
       else if (h.rank && m) {
         m.rank = m.rank || {};

@@ -148,6 +148,8 @@ function distExtraTip(t) {
    「「공격 : C」일 때」 = C0 칸만 (C- · C+ 아님), 「이상 · 이하」도 칸까지 비교. 【육성 : A】 같은 트레이너 랭크 조건은 그대로. 조건은 원래 종족치로 본다.
    예정 합계 경고는 원래 종족치로 본다 (특성으로 오른 몫은 특성 TO 로 낸 값) */
 const BU_ST = { 'HP': 0, '공격': 1, '방어': 2, '특공': 3, '특방': 4, '스피드': 5 };
+/* 12-03 망령 「사출 = 필드 위에 있는 한 아군의 「스피드」 종족치를 1랭크 상승」: 바로 앞이 상대 · 대상 · 정면 · 아군이면 남의 종족치 — 시트(자기 종족치)에 넣지 않는다 (웹툴 구문이 배틀 중에 건다) */
+const BU_OTHER = /(상대|대상|정면|아군)(?:의|을|를)?\s*$/;
 const BU_L = ['E', 'D', 'C', 'B', 'A', 'AA', 'AAA', 'S', 'EX'];
 function buRows() {
   const L = [];
@@ -268,8 +270,9 @@ function baseUp(t, p) {
       /* 11-10 망령 「트랜스처럼 배틀 중 종족치 변경」: 지속(N턴 동안 · 턴 종료 시까지 · 이번 턴) · 계기(했을 때 · 되었을 때 · 받았을 때 · 【선행】【사전】【함성】【보급】【N/시】)가 붙은 마디는 시트에 넣지 않는다 — 웹툴 구문 「종족치변경」이 배틀 중에 걸고 풀면 원래대로 */
       if (/\d턴\s*동안|턴\s*종료\s*시\s*까지|이번\s*턴|했을\s*때|되었을\s*때|받았을\s*때|【(?:선행|사전|함성|보급|\d+\s*\/\s*[시턴])/.test(cl))
         continue;
-      for (const m of cl.matchAll(/「([^」]+)」의\s*종족치(?:를|가|도)?\s*(\d+)\s*랭크\s*(상승|감소)/g)) {
-        if (!buCondOk(t, p, cl.slice(0, m.index))) continue;
+      for (const m of cl.matchAll(/「([^」]+)」(?:의)?\s*종족치(?:를|가|도)?\s*(\d+)\s*랭크\s*(상승|감소)/g)) {
+        const pre = cl.slice(0, m.index);
+        if (BU_OTHER.test(pre) || !buCondOk(t, p, pre)) continue;
         const d = (+m[2] || 1) * (m[3] === '감소' ? -1 : 1);
         for (const s of m[1].split(/[\/,·\s]+/)) {
           const i = BU_ST[s.trim()];
@@ -333,7 +336,7 @@ function baseUp(t, p) {
         /「([^」]+)」의\s*종족치(?:가|를|는)?\s*「(EX|S|AAA|AA|A|B|C|D|E)([+-]?)」\s*(?:가|이|로|으로)\s*(?:된다|만든다)/g
       )) {
         const pre = cl.slice(0, m.index);
-        if (/(상대|대상|정면|아군)(?:의|을|를)?\s*$/.test(pre) || !buCondOk(t, p, pre)) continue;
+        if (BU_OTHER.test(pre) || !buCondOk(t, p, pre)) continue;
         for (const s of m[1].split(/[\/,·\s]+/)) {
           const i = BU_ST[s.trim()];
           if (i == null) continue;
