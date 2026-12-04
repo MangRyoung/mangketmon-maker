@@ -19,6 +19,11 @@ _ui = root / 'ui-addon.html'
 if _ui.exists():
     addon = addon + '\n' + _ui.read_text(encoding='utf-8')
 
+# 디코 링크로 불러오기 (2026-12-05)
+_dc = root / 'discord-addon.html'
+if _dc.exists():
+    addon = addon + '\n' + _dc.read_text(encoding='utf-8')
+
 # 0) 바깥 CDN 스크립트(jszip)는 저장소 안 사본으로 바꾼다 — 배포처가 바뀌어도 키를 다루는 쪽에 남의 코드가 들어오지 않게 (2026-11-25)
 _cdn = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'
 assert _cdn in base, 'jszip CDN 주소가 원본에서 바뀜'

@@ -6446,4 +6446,147 @@ ${
 </script>
 <!-- ===== 화면 다듬기 끝 ===== -->
 
+<!-- ── discord-addon.html — 디스코드에 올라온 로그 파일을 링크로 불러오기 (2026-12-05) ──
+  12-05 망령 「디코에 올라오는 플레이 로그를 … 불러오기 버튼을 로그 정리기에」 · 「봇은 못 부를거 같은데」:
+  봇 없이, 디코 첨부 파일의 「링크 복사」 주소를 붙여 넣거나(여러 줄 가능) 디코 창에서 파일을 끌어다 놓으면 받아서 로그 목록에 넣는다.
+  디코 CDN(cdn.discordapp.com)은 브라우저에서 바로 받아진다. 링크는 서명이 붙어 하루쯤 지나면 바뀌므로, 안 되면 디코에서 다시 복사. -->
+<style>
+.dcbox{margin-top:8px;padding:10px;border:1px dashed var(--line,#8886);border-radius:10px}
+.dcbox textarea{width:100%;min-height:64px;font-size:12.5px;font-family:ui-monospace,Consolas,monospace;box-sizing:border-box}
+.dcbox .row{margin-top:6px}
+.dcbox .dcst{font-size:12px;white-space:pre-line}
+.dcbox .dcst.bad{color:#d06060}
+</style>
+<script>
+(function () {
+  'use strict';
+  var DC_HOST = /^https:\/\/(?:cdn\.discordapp\.com|media\.discordapp\.net)\/attachments\//i;
+
+  /* 글 속에서 디코 첨부 링크만 골라낸다 (media 주소는 cdn 으로) */
+  function discordLinks(text) {
+    var found = String(text || '').match(/https:\/\/(?:cdn\.discordapp\.com|media\.discordapp\.net)\/attachments\/[^\s"'<>]+/gi) || [];
+    var seen = {};
+    return found
+      .map(function (u) {
+        return u.replace(/^https:\/\/media\.discordapp\.net\//i, 'https://cdn.discordapp.com/');
+      })
+      .filter(function (u) {
+        if (seen[u]) return false;
+        seen[u] = 1;
+        return true;
+      });
+  }
+
+  function fileNameOf(url) {
+    var path = url.split('?')[0].split('/').pop() || '디코 로그.html';
+    try {
+      path = decodeURIComponent(path);
+    } catch (e) {}
+    return path.replace(/_/g, ' ');
+  }
+
+  /* 링크들을 받아 정리기의 addLog 로 하나씩 넣는다 (대화를 못 찾은 파일은 addLog 가 알리고 null) */
+  async function loadDiscordLinks(links, setStatus) {
+    var added = [];
+    var bad = [];
+    for (var i = 0; i < links.length; i++) {
+      var url = links[i];
+      setStatus('받는 중… ' + (i + 1) + ' / ' + links.length);
+      try {
+        var res = await fetch(url, { mode: 'cors', credentials: 'omit' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        var raw = await res.text();
+        var name = fileNameOf(url);
+        var log = await addLog(raw, name.replace(/\.(html?|txt|log)$/i, ''));
+        if (log) added.push(log);
+        else bad.push(name + ' — 대화를 찾지 못했어요');
+      } catch (e) {
+        bad.push(fileNameOf(url) + ' — ' + (e && e.message ? e.message : e));
+      }
+    }
+    if (added.length) {
+      await idb.set('index', S.index);
+      await selectLog(added[0].id);
+    }
+    var msg = added.length ? '로그 ' + added.length + '개를 불러왔어요.' : '';
+    if (bad.length) {
+      msg += (msg ? '\n' : '') + '못 받은 것:\n' + bad.join('\n');
+      if (bad.some(function (x) { return !/대화를 찾지/.test(x); })) msg += '\n링크가 만료됐을 수 있어요(하루쯤 지나면 바뀌어요). 디코에서 파일의 「⋯ → 링크 복사」를 다시 하거나, 내려받아 끌어다 놓아 주세요.';
+    }
+    setStatus(msg, bad.length && !added.length);
+    return added.length;
+  }
+
+  function buildBox() {
+    var anchor = document.getElementById('fileLogs');
+    var row = anchor && anchor.closest('.row');
+    if (!row || document.getElementById('dcOpen')) return;
+    var btn = document.createElement('button');
+    btn.className = 'btn';
+    btn.id = 'dcOpen';
+    btn.type = 'button';
+    btn.textContent = '디코 링크로';
+    btn.title = '디스코드에 올라온 로그 파일의 링크를 붙여 넣어 불러와요';
+    row.appendChild(btn);
+    var box = document.createElement('div');
+    box.className = 'dcbox';
+    box.hidden = true;
+    box.innerHTML =
+      '<div class="hint">디스코드에서 로그 파일 오른쪽 <b>⋯ → 링크 복사</b> 한 주소를 붙여 넣어요. 여러 개면 줄마다 하나씩. 디코 창에서 파일을 이 화면으로 끌어다 놓아도 돼요.</div>' +
+      '<textarea id="dcLinks" placeholder="https://cdn.discordapp.com/attachments/…/로그.html?ex=…"></textarea>' +
+      '<div class="row"><button class="btn primary" id="dcGo" type="button">불러오기</button><button class="btn" id="dcClose" type="button">닫기</button></div>' +
+      '<div class="dcst hint" id="dcSt"></div>';
+    row.insertAdjacentElement('afterend', box);
+    var st = box.querySelector('#dcSt');
+    var setStatus = function (t, isBad) {
+      st.textContent = t || '';
+      st.classList.toggle('bad', !!isBad);
+    };
+    btn.onclick = function () {
+      box.hidden = !box.hidden;
+      if (!box.hidden) box.querySelector('#dcLinks').focus();
+    };
+    box.querySelector('#dcClose').onclick = function () {
+      box.hidden = true;
+    };
+    box.querySelector('#dcGo').onclick = async function () {
+      var links = discordLinks(box.querySelector('#dcLinks').value);
+      if (!links.length) {
+        setStatus('디스코드 첨부 파일 링크(cdn.discordapp.com/attachments/…)를 찾지 못했어요.', true);
+        return;
+      }
+      var n = await loadDiscordLinks(links, setStatus);
+      if (n) box.querySelector('#dcLinks').value = '';
+    };
+  }
+
+  /* 디코 창에서 파일을 끌어다 놓으면 파일이 아니라 주소가 온다 — 그 주소로 받기 */
+  document.addEventListener('drop', function (e) {
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) return;
+    var text = (e.dataTransfer && (e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain'))) || '';
+    var links = discordLinks(text);
+    if (!links.length) return;
+    loadDiscordLinks(links, function (t) {
+      if (t) toast(t.split('\n')[0]);
+    });
+  });
+
+  /* 글 칸 밖에서 Ctrl+V 로 디코 링크를 붙여도 바로 받기 */
+  document.addEventListener('paste', function (e) {
+    var tg = e.target;
+    if (tg && (tg.tagName === 'TEXTAREA' || tg.tagName === 'INPUT' || tg.isContentEditable)) return;
+    var links = discordLinks((e.clipboardData && e.clipboardData.getData('text')) || '');
+    if (!links.length) return;
+    e.preventDefault();
+    loadDiscordLinks(links, function (t) {
+      if (t) toast(t.split('\n')[0]);
+    });
+  });
+
+  window.MTL_DISCORD = { links: discordLinks, load: loadDiscordLinks, host: DC_HOST };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', buildBox);
+  else buildBox();
+})();
+</script>
+
 </body></html>
