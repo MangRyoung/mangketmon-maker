@@ -9330,7 +9330,11 @@ window.OM_FX = (() => {
           );
           break;
         case 'choice':
-          L.push((op.rnd ? '무작위 선택:' : op.multi ? '선택 여럿:' : '선택:') + '\n' + op.opts.map(o => '- ' + o.label + ' → ' + unparse(o.ops).join('; ')).join('\n'));
+          L.push(
+            (op.rnd ? '무작위 선택:' : op.multi ? '선택 여럿:' : '선택:') +
+              '\n' +
+              op.opts.map(o => '- ' + o.label + ' → ' + unparse(o.ops).join('; ')).join('\n')
+          );
           break;
         case 'chance':
           L.push(
