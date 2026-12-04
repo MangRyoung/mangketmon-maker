@@ -1899,7 +1899,8 @@ window.OM_FX = (() => {
         }
         case 'choice': {
           let idx = [0];
-          if (ctx.choose)
+          if (op.rnd) idx = [Math.floor(Math.random() * op.opts.length)];
+          else if (ctx.choose)
             idx = await ctx.choose(
               op.opts.map(o => o.label),
               !!(op.multi || op.opts.some(o => o.multi))
@@ -8796,8 +8797,10 @@ window.OM_FX = (() => {
   }
   /* 여러 줄 구문: 「선택:」 뒤의 「- 라벨 → 구문; 구문」 줄들은 선택지 */
   /* 「선택:」 은 하나만, 「선택 여럿:」(복수 선택: · 다중 선택:) 은 여러 개를 고를 수 있다 */
-  const CHO = /^(선택|(복수|다중)\s*선택|선택\s*\(?(여럿|복수|다중)\)?)[:：]?$/,
-    CHM = /복수|다중|여럿/;
+  /* 12-05 (대서고 미궁 『일렁이는 마력』 「셋 중 하나를 추가」): 「무작위 선택:」 · 「선택(무작위):」 = 묻지 않고 선택지 하나를 무작위로 */
+  const CHO = /^(선택|(복수|다중)\s*선택|선택\s*\(?(여럿|복수|다중)\)?|무작위\s*선택|선택\s*\(?무작위\)?)[:：]?$/,
+    CHM = /복수|다중|여럿/,
+    CHR = /무작위/;
   function parse(text) {
     const ops = [];
     const errs = [];
@@ -8839,6 +8842,7 @@ window.OM_FX = (() => {
       if (CHO.test(line)) {
         choice = { k: 'choice', opts: [] };
         if (CHM.test(line)) choice.multi = 1;
+        if (CHR.test(line)) choice.rnd = 1;
         ops.push(choice);
         continue;
       }
@@ -9326,7 +9330,7 @@ window.OM_FX = (() => {
           );
           break;
         case 'choice':
-          L.push((op.multi ? '선택 여럿:' : '선택:') + '\n' + op.opts.map(o => '- ' + o.label + ' → ' + unparse(o.ops).join('; ')).join('\n'));
+          L.push((op.rnd ? '무작위 선택:' : op.multi ? '선택 여럿:' : '선택:') + '\n' + op.opts.map(o => '- ' + o.label + ' → ' + unparse(o.ops).join('; ')).join('\n'));
           break;
         case 'chance':
           L.push(
