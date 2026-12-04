@@ -2369,7 +2369,9 @@ window.MKM_POTLINT = (() => {
             )
           ];
           const once = temp || /이번 턴/.test(c);
-          if (bm.length && (once || turns)) {
+          /* 12-05 「【동조】/「HP/공격/…」의 종족치를 1랭크 상승」(온전한 인간의 변형점): 대치 중에만 — 종족치변경 … 동조중 동안 */
+          const syn = /【\s*동조/.test(tags);
+          if (bm.length && (once || turns || syn)) {
             const t0 = tgtIn(c, temp);
             L.push(
               '종족치변경' +
@@ -2382,7 +2384,7 @@ window.MKM_POTLINT = (() => {
                       .join('')
                   )
                   .join('') +
-                (turns ? ' ' + turns + '턴' : ' 이번턴')
+                (syn && !once && !turns ? ' 동조중 동안' : turns ? ' ' + turns + '턴' : ' 이번턴')
             );
           }
         }

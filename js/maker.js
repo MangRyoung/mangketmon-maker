@@ -995,7 +995,8 @@ function baseUp(t, p) {
       .replace(/<br\s*\/?>/g, '\n')
       .split(/\n|(?=[①-⑳])/)) {
       /* 11-10 망령 「트랜스처럼 배틀 중 종족치 변경」: 지속(N턴 동안 · 턴 종료 시까지 · 이번 턴) · 계기(했을 때 · 되었을 때 · 받았을 때 · 【선행】【사전】【함성】【보급】【N/시】)가 붙은 마디는 시트에 넣지 않는다 — 웹툴 구문 「종족치변경」이 배틀 중에 걸고 풀면 원래대로 */
-      if (/\d턴\s*동안|턴\s*종료\s*시\s*까지|이번\s*턴|했을\s*때|되었을\s*때|받았을\s*때|【(?:선행|사전|함성|보급|\d+\s*\/\s*[시턴])/.test(cl))
+      /* 12-05 망령 「온전한 인간의 변형점은 동조 상태에만 발동해야 되는데 자동 적용되네」: 【동조】 줄도 배틀 중 효과 — 시트 종족치에 넣지 않는다 (웹툴 「종족치변경 … 동조중 동안」) */
+      if (/\d턴\s*동안|턴\s*종료\s*시\s*까지|이번\s*턴|했을\s*때|되었을\s*때|받았을\s*때|【(?:선행|사전|함성|보급|동조|\d+\s*\/\s*[시턴])/.test(cl))
         continue;
       for (const m of cl.matchAll(/「([^」]+)」(?:의)?\s*종족치(?:를|가|도)?\s*(\d+)\s*랭크\s*(상승|감소)/g)) {
         const pre = cl.slice(0, m.index);
@@ -4025,7 +4026,7 @@ function loadFx() {
   const one = src =>
     new Promise((res, rej) => {
       const s = document.createElement('script');
-      s.src = FX_SRC + src + '?v=202612050500rv';
+      s.src = FX_SRC + src + '?v=202612050540sy';
       s.onload = () => res();
       s.onerror = () => rej(new Error(src));
       document.head.appendChild(s);
