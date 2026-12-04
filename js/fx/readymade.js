@@ -107,3 +107,5 @@ window.OM_DB.readymade={"섬란 카구라":{"text":"","ops":[{"k":"mult","tgt":"
 })();
 /* 12-03 망령 「특성 : 사출 본래 효과대로 — 필드 위에 있는 한 아군의 「스피드」 종족치를 1랭크 상승 (1.5 특성)」: 자신 제외 아군 · 있는한 (나가면 풀리고 새로 나온 아군에게도) */
 (()=>{const R=window.OM_DB.readymade;R["특성 : 사출"]={"text":"","ops":[{"k":"basechg","tgt":"allyx","ch":[{"s":5,"m":"add","n":1}],"turns":0,"hold":1}]}})();
+/* 12-05 망령 「(카키네 · 밧다 쿤달라케사 검토) 넣고」: 특성 「배짱」(①자신의 「노말/격투」 기술이 「타입 : 고스트」에게도 명중한다) — 레디메이드가 없어 고스트에 안 맞았다. 명중확장은 타입 한 줄에 하나 */
+(()=>{const R=window.OM_DB.readymade;R["특성 : 배짱"]={"text":"","ops":[{"k":"sp","sp":"scrappy","types":["Normal"],"vs":["Ghost"],"float":0},{"k":"sp","sp":"scrappy","types":["Fighting"],"vs":["Ghost"],"float":0}]}})();
