@@ -69,6 +69,25 @@
     return added.length;
   }
 
+  /* 디코 미리보기에서 글을 통째로 복사해 붙인 경우: 링크가 아니라 HTML 글 자체 — 제목은 <h1> 또는 <title> 에서 */
+  function looksLikeLogHtml(text) {
+    return /<html[\s>]/i.test(text) && /class="(?:wrap|m |m")|oremas|MapTool|<table/i.test(text);
+  }
+  async function loadPastedHtml(text, setStatus) {
+    var h1 = /<h1>([^<]+)</i.exec(text);
+    var tt = /<title>([^<]+)<\/title>/i.exec(text);
+    var name = ((h1 && h1[1]) || (tt && tt[1]) || '디코에서 붙여 넣은 로그').trim();
+    var log = await addLog(text, name);
+    if (!log) {
+      setStatus('붙여 넣은 글에서 대화를 찾지 못했어요. 글이 끝까지 복사됐는지 확인해 주세요.', true);
+      return 0;
+    }
+    await idb.set('index', S.index);
+    await selectLog(log.id);
+    setStatus('「' + name + '」 로그를 넣었어요.');
+    return 1;
+  }
+
   function buildBox() {
     var anchor = document.getElementById('fileLogs');
     var row = anchor && anchor.closest('.row');
@@ -84,7 +103,7 @@
     box.className = 'dcbox';
     box.hidden = true;
     box.innerHTML =
-      '<div class="hint">디스코드에서 로그 파일 오른쪽 <b>⋯ → 링크 복사</b> 한 주소를 붙여 넣어요. 여러 개면 줄마다 하나씩. 디코 창에서 파일을 이 화면으로 끌어다 놓아도 돼요.</div>' +
+      '<div class="hint">디스코드 로그 파일 아래의 <b>파란 파일 이름</b>을 오른쪽 클릭 → <b>링크 복사</b> 한 주소를 붙여 넣어요(여러 개면 줄마다 하나씩). 파일 이름을 이 화면으로 끌어다 놓아도 되고, 미리보기 글을 통째로 복사해 붙여 넣어도 돼요.</div>' +
       '<textarea id="dcLinks" placeholder="https://cdn.discordapp.com/attachments/…/로그.html?ex=…"></textarea>' +
       '<div class="row"><button class="btn primary" id="dcGo" type="button">불러오기</button><button class="btn" id="dcClose" type="button">닫기</button></div>' +
       '<div class="dcst hint" id="dcSt"></div>';
@@ -102,7 +121,12 @@
       box.hidden = true;
     };
     box.querySelector('#dcGo').onclick = async function () {
-      var links = discordLinks(box.querySelector('#dcLinks').value);
+      var val = box.querySelector('#dcLinks').value;
+      var links = discordLinks(val);
+      if (!links.length && looksLikeLogHtml(val)) {
+        if (await loadPastedHtml(val, setStatus)) box.querySelector('#dcLinks').value = '';
+        return;
+      }
       if (!links.length) {
         setStatus('디스코드 첨부 파일 링크(cdn.discordapp.com/attachments/…)를 찾지 못했어요.', true);
         return;
@@ -127,7 +151,15 @@
   document.addEventListener('paste', function (e) {
     var tg = e.target;
     if (tg && (tg.tagName === 'TEXTAREA' || tg.tagName === 'INPUT' || tg.isContentEditable)) return;
-    var links = discordLinks((e.clipboardData && e.clipboardData.getData('text')) || '');
+    var text = (e.clipboardData && e.clipboardData.getData('text')) || '';
+    var links = discordLinks(text);
+    if (!links.length && looksLikeLogHtml(text)) {
+      e.preventDefault();
+      loadPastedHtml(text, function (t) {
+        if (t) toast(t);
+      });
+      return;
+    }
     if (!links.length) return;
     e.preventDefault();
     loadDiscordLinks(links, function (t) {
