@@ -1206,7 +1206,27 @@ window.MKM_POTLINT = (() => {
         }
       } catch (e) {}
     }
-    return timeFix(text, chargeFix(text, suggestA(text)));
+    return wholeFix(text, timeFix(text, chargeFix(text, suggestA(text))));
+  }
+  /* 12-05 망령 「만들어」 (카키네 파티): 글이 이 꼴이면 추천 줄을 통째로 바꾼다 — 「확인」으로 묻던 조건을 엔진이 따지는 조건 낱말로 */
+  const WHOLE_FIX = [
+    { re: /「\s*특성\s*[:：]\s*탈\s*」\s*이\s*발동하지\s*않았을\s*때[^.。]*해석을\s*차단/, lines: () => ['해석차단 탈미발동'] },
+    {
+      re: /아군이\s*「([^」]+)」\s*상태일\s*때\s*「([^」]+)」\s*상태가\s*된다/,
+      lines: q => [`상태 ${q[2].replace(/\s/g, '')} 자신 아군상태:${q[1].replace(/\s/g, '')} 동안`]
+    },
+    {
+      re: /「\s*특성\s*[:：]\s*([^」]+?)\s*」\s*일\s*때\s*아군이\s*「([^」]+)」\s*상태가\s*되지\s*않는다/,
+      lines: q => [`면역 ${q[2].replace(/\s/g, '')} 아군전체 아군특성:${q[1].replace(/\s/g, '')} 있는한`]
+    }
+  ];
+  function wholeFix(text, r) {
+    const t = String(text || '').replace(/<br\s*\/?>/gi, '\n');
+    for (const f of WHOLE_FIX) {
+      const q = t.match(f.re);
+      if (q) return Object.assign({}, r || {}, { lines: f.lines(q) });
+    }
+    return r;
   }
   /* 11-23 22:38 망령 「(차지 생략 같은 구문 낱말은) 추가해야지」: 「(「소지품 : Y」을 소모하여 …) (이번 턴) 「X」의 「차지」를 생략한다」 → [조건 소지품:Y / 소지품소모 Y /] 차지생략 기술:X [이번턴]. 「…일 때」 같은 다른 조건이 앞에 붙은 글은 건드리지 않는다 */
   /* 11-24 「트레이너가 「타임」을 사용할 수 있다」 → 타임사용 · 「「타임」… 확인한 상대에게 … 선택 … 기술을 선언 / 교대할 포켓몬을 선언」 → 타임선언 [기술] [교대] (웹툴 묘수 창이 읽는 표시 줄) */
@@ -2152,6 +2172,9 @@ window.MKM_POTLINT = (() => {
           for (const f of fr) L.push(`명중확장 ${f} ${q[2].split(/[\/,·\s]+/).join(',')}`);
         }
         if ((q = c.match(/「([가-힣]+)」\s*기술이\s*하늘 위에 떠있는 포켓몬에게도 명중/))) L.push(`명중확장 ${q[1]} 하늘위`);
+        /* 12-05 「자신의 「타입 : 강철」이 반드시 유지된다」(웨일랜드 『아이언 맨』) → 타입유지 타입:강철 */
+        if ((q = c.match(/「\s*타입\s*[:：]\s*([가-힣\/]+)\s*」\s*(?:이|가)\s*반드시\s*유지/)) && !L.some(x => /^타입유지/.test(x)))
+          L.push('타입유지 타입:' + q[1].split('/').join(','));
         {
           const sj = c.match(/「([^」:：]*자세)」\s*(?:가|이|로|으로)\s*(?:된다|변경한다|바뀐다)/);
           if (sj && !L.some(x => /^자세 /.test(x))) L.push('자세 ' + sj[1].replace(/\s/g, ''));

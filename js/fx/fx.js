@@ -313,9 +313,12 @@ window.OM_FX = (() => {
     }
     return PICK5[bi - 1];
   }
+  /* 12-05 망령 「만들어」 (따라큐 『수수께끼 탈』): 해석 차단은 묻는 쪽이 조건을 따지지 않으므로 여기서 자신 쪽 조건(탈미발동 · 상태: …)을 본다 */
   function spOf(m, kind) {
     const t = curTurn();
-    return ((m && m.fx && m.fx.sp) || []).filter(e => (!kind || e.sp === kind) && !itemOff(m, e) && !(e.until >= 0 && t > e.until));
+    const live = e => (!kind || e.sp === kind) && !itemOff(m, e) && !(e.until >= 0 && t > e.until);
+    const L = ((m && m.fx && m.fx.sp) || []).filter(live);
+    return kind === 'nodex' ? L.filter(e => !hasCond(e) || whileOk({ c: e }, m)) : L;
   }
   const tyK = ts => (ts || []).map(t => TYPE_KO[t] || t).join('·');
   function spCond(e) {
@@ -329,6 +332,8 @@ window.OM_FX = (() => {
       'odx',
       'edx',
       'dg',
+      'dsg0',
+      'ast',
       'il',
       'iw',
       'aab',
@@ -2247,9 +2252,11 @@ window.OM_FX = (() => {
             ts = one ? [one] : [];
           }
           /* 11-23 「특성의 대상을 선택할 수 있다」 */ if (op.pick === 'one' && ts.length > 1) ts = [ts[Math.floor(Math.random() * ts.length)]];
+          const tune = abStateTune(self, name, en);
+          if (tune.why.length) L.push(`${self.name} ${tune.why.join(' · ')}`);
           for (const m of ts) {
-            const rr = rollP(self, +op.chance || 100, ctx);
-            if (rr.ok) L.push(setState(m, en, -1, 0, self, name) + ` (${rr.r}/${rr.p})${rr.adj}`);
+            const rr = rollP(self, tune.sure ? 100 : +op.chance || 100, ctx);
+            if (rr.ok) L.push(setState(m, en, -1, 0, self, name, tune.fireOk ? { fireOk: 1 } : null) + ` (${rr.r}/${rr.p})${rr.adj}`);
             else L.push(`${m.name} 「${stKo(en)}」 실패 (${rr.r}/${rr.p})${rr.adj}`);
           }
           break;
@@ -2727,6 +2734,11 @@ window.OM_FX = (() => {
             else delete m.abUntil;
             L.push(`${m.name} 특성 → 「${op.tn}」${op.turns > 0 ? ' (' + op.turns + '턴)' : ''}`);
           }
+          break;
+        }
+        case 'abswap': {
+          const ts = await targets(b, self, op.tgt || 'enemy1', ctx);
+          for (const t of ts) if (t && t.id !== self.id) L.push(...abSwap(self, t, name));
           break;
         }
         case 'future': {
@@ -3975,8 +3987,157 @@ window.OM_FX = (() => {
     } catch (e) {}
     return null;
   }
+  /* 상대의 랭크가 오르면 따라 올리는 것 — 한 표(RK_MIRROR) + 한 함수(rankMirror). applyStats 가 오른 몫(UPS)을 넘긴다.
+     11-08 51-2 ⑭ 흉내허브: 똑같이 올리고 다 쓴다 · 12-05 특성 편승: 오른 능력마다 +1 (편승으로 오른 것엔 다시 안 걸림 — mirror)
+     12-05 망령 「만들어」 (카키네 하시히메 전용 『하시히메의 철륜』): 포텐셜 글 「(「S」상태인) 상대의 능력이 상승했을 때 자신도 똑같이 능력을 상승」 — 【소진】 이면 1턴에 1번(potTurn) */
+  const RK_MIRROR_RE = /(?:「\s*([^」]+?)\s*」\s*상태인\s*)?상대의\s*능력이\s*상승했을\s*때\s*자신도\s*똑같이\s*능력을\s*상승/;
+  const RK_MIRROR = [
+    {
+      name: () => '흉내허브',
+      has: x => holds(x, '흉내허브'),
+      ups: U => Object.assign({}, U),
+      after: x => [useItem(x, '흉내허브')]
+    },
+    {
+      name: () => '편승',
+      has: x => abN(x) === '편승',
+      ups: U => Object.fromEntries(Object.keys(U).map(k => [k, 1])),
+      after: () => []
+    }
+  ];
+  function mirrorPots(x, m) {
+    const out = [];
+    const t = curTurnB();
+    for (const p of [...(x.pots || []), x.excl, ...(x.exclX || [])]) {
+      if (!p || !p.name || (p.ph && !p.apt)) continue;
+      if (x.potOff && x.potOff[p.name]) continue;
+      const q = String(p.eff || '').match(RK_MIRROR_RE);
+      if (!q) continue;
+      if (q[1] && !(m.states || {})[stEn(q[1])]) continue;
+      const perTurn = /【\s*소진\s*】/.test(String(p.eff));
+      if (perTurn && +(x.potTurn || {})[p.name] === t) continue;
+      out.push({
+        name: () => p.name,
+        has: () => true,
+        ups: U => Object.assign({}, U),
+        after: () => {
+          if (perTurn) x.potTurn = Object.assign({}, x.potTurn || {}, { [p.name]: t });
+          return [];
+        }
+      });
+    }
+    return out;
+  }
+  function rankMirror(m, UPS) {
+    const L = [];
+    for (const x of Object.values(RUNB.mons || {})) {
+      if (!x || x.id === m.id || !x.entry || !alive(x) || !x.side || x.side === m.side) continue;
+      for (const src of [...RK_MIRROR, ...mirrorPots(x, m)]) {
+        if (!src.has(x)) continue;
+        L.push(...applyStats(x, { k: 'rank', stats: src.ups(UPS), mirror: 1, forced: 1 }, x, src.name()));
+        L.push(...src.after(x));
+      }
+    }
+    return L;
+  }
+  /* 12-05 망령 「만들어」 (하시히메 『질투희의 증화』 · 『영혼의 장작』): 특성이 거는 상태(statefx)를 자신의 포텐셜 글이 고친다 — 한 표 + 한 함수.
+     · 「「타입 : X」일 때 「특성 : A」이 「타입 : 불꽃」도 「화상」으로 만든다」 = 자신이 X 타입이면 불꽃 타입의 화상 면역을 넘긴다
+     · 「필드 위의 포켓몬이 「빈사」가 된 턴 「특성 : A」이 반드시 발동한다」 = 이번 턴에 누가 쓰러졌으면(웹툴 b.koTurn) 확률을 굴리지 않는다 */
+  const AB_STATE_TUNE = [
+    {
+      re: /「\s*타입\s*[:：]\s*([^」]+?)\s*」\s*일\s*때\s*「\s*특성\s*[:：]\s*([^」]+?)\s*」\s*(?:이|가)\s*「\s*타입\s*[:：]\s*불꽃\s*」\s*도\s*「\s*화상\s*」\s*(?:으로|로)\s*만든다/,
+      hit: (q, self, ab, en) => en === 'Burn' && q[2].replace(/\s/g, '') === ab && typesOf(self).includes(KO_TYPE[q[1].trim()] || q[1].trim()),
+      put: { fireOk: 1 }
+    },
+    {
+      re: /필드\s*위의\s*포켓몬이\s*「\s*빈사\s*」\s*(?:가|이)\s*된\s*턴\s*「\s*특성\s*[:：]\s*([^」]+?)\s*」\s*(?:이|가)\s*반드시\s*발동/,
+      hit: (q, self, ab) => q[1].replace(/\s/g, '') === ab && !!RUNB && +RUNB.turn > 0 && +RUNB.koTurn === +RUNB.turn,
+      put: { sure: 1 }
+    }
+  ];
+  function abStateTune(self, name, en) {
+    const out = { why: [] };
+    const ab = abN(self);
+    if (
+      !self ||
+      !ab ||
+      String(name || '')
+        .replace(/[『』\s]/g, '')
+        .replace(/^특성:/, '') !== ab
+    )
+      return out;
+    for (const p of [...(self.pots || []), self.excl, ...(self.exclX || [])]) {
+      if (!p || !p.name || (p.ph && !p.apt) || (self.potOff && self.potOff[p.name])) continue;
+      for (const t of AB_STATE_TUNE) {
+        const q = String(p.eff || '').match(t.re);
+        if (!q || !t.hit(q, self, ab, en)) continue;
+        Object.assign(out, t.put);
+        out.why.push(`『${p.name}』`);
+      }
+    }
+    return out;
+  }
+  /* 12-05 망령 「만들어」 (에리본 『호문맹의 밀향』 「【보급】/「스킬스왑」으로 「특성」이 변경될 때 대신 「특성 : 스위트베일」이 된다」):
+     특성교환(스킬스왑) — 서로의 특성을 맞바꾸되, 받는 쪽 포텐셜 글에 「스킬스왑으로 특성이 변경될 때 대신 「특성 : X」」가 있으면 X 가 된다 (【보급】 = 나와 있는 동안 1번, potTurn._sup) */
+  const SWAP_INSTEAD_RE = /「\s*스킬스왑\s*」\s*(?:으로|로)\s*「\s*특성\s*」\s*(?:이|가)\s*변경될\s*때\s*대신\s*「\s*특성\s*[:：]\s*([^」]+?)\s*」/;
+  function swapInstead(m) {
+    for (const p of [...(m.pots || []), m.excl, ...(m.exclX || [])]) {
+      if (!p || !p.name || (p.ph && !p.apt) || (m.potOff && m.potOff[p.name])) continue;
+      const q = String(p.eff || '').match(SWAP_INSTEAD_RE);
+      if (!q) continue;
+      const sup = /【\s*보급\s*】/.test(String(p.eff));
+      if (sup && ((m.potTurn || {})._sup || {})[p.name]) continue;
+      if (sup) m.potTurn = Object.assign({}, m.potTurn || {}, { _sup: Object.assign({}, (m.potTurn || {})._sup || {}, { [p.name]: 1 }) });
+      return { ab: q[1], nm: p.name };
+    }
+    return null;
+  }
+  function abSwap(self, t, name) {
+    const pr = spOf(t, 'protect').find(e => (e.what || ['trait']).includes('trait'));
+    if (pr) return [`${t.name} 「${pr.name}」 — 특성이 바뀌지 않는다`];
+    const give = [
+      [self, String(t.ability || '')],
+      [t, String(self.ability || '')]
+    ];
+    const L = [];
+    for (const [m, ab] of give) {
+      const ins = swapInstead(m);
+      setAb(m, ins ? ins.ab : ab, name);
+      L.push(`${m.name} 특성 → 「${m.ability}」${ins ? ` (『${ins.nm}』 — 「${ab}」 대신)` : ''}`);
+    }
+    return L;
+  }
+  /* 12-05 망령 「만들어」 (이소벨 가우디 『요정여농의 농담』 「상대가 「비밀이야기」로 감소할 능력치를 「무작위 능력치 : -1」로 변경한다」):
+     자신이 그 기술로 상대의 랭크를 내릴 때, 내릴 능력을 다섯(공격 · 방어 · 특공 · 특방 · 스피드) 중 무작위 하나로 바꾸고 양은 글대로 */
+  const RK_RAND_RE = /상대가\s*「([^」]+)」\s*(?:으로|로)\s*감소할\s*능력치를\s*「\s*무작위\s*능력치\s*[:：]\s*([+\-]?\d+)\s*」\s*(?:으로|로)\s*변경/;
+  function rankRandSwap(m, op, self, name) {
+    if (op.k !== 'rank' || op.mode === 'set' || !self || !m || m.id === self.id || !Object.values(op.stats || {}).some(v => +v < 0)) return null;
+    for (const p of [...(self.pots || []), self.excl, ...(self.exclX || [])]) {
+      if (!p || !p.name || (p.ph && !p.apt) || (self.potOff && self.potOff[p.name])) continue;
+      const q = String(p.eff || '').match(RK_RAND_RE);
+      if (
+        !q ||
+        q[1].trim() !==
+          String(name || '')
+            .replace(/^기술\s*[:：]\s*/, '')
+            .trim()
+      )
+        continue;
+      const k = PICK5[Math.floor(Math.random() * PICK5.length)];
+      return {
+        op: Object.assign({}, op, { stats: { [k]: -Math.abs(+q[2] || 1) } }),
+        why: `${self.name} 『${p.name}』 — 내릴 능력을 무작위로 (${STAT_KO[k]})`
+      };
+    }
+    return null;
+  }
   function applyStats(m, op, self, name) {
     const L = [];
+    const rr = rankRandSwap(m, op, self, name);
+    if (rr) {
+      op = rr.op;
+      L.push(rr.why);
+    }
     const isMult = op.k === 'mult';
     const parts = [];
     const UPS = {};
@@ -4064,14 +4225,7 @@ window.OM_FX = (() => {
       }
     }
     if (parts.length) L.push(`${m.name} 「${name}」 ${parts.join(' · ')}${op.temp ? ' (턴 종료까지)' : ''}`);
-    /* 11-08 51-2 ⑭ 흉내허브: 상대의 랭크가 오르면 지닌 포켓몬도 똑같이 올리고 다 쓴다 */
-    if (Object.keys(UPS).length && !op.temp && RUNB && m.side) {
-      for (const x of Object.values(RUNB.mons || {})) {
-        if (!x || x.id === m.id || !x.entry || !alive(x) || !x.side || x.side === m.side || !holds(x, '흉내허브')) continue;
-        L.push(...applyStats(x, { k: 'rank', stats: Object.assign({}, UPS), mirror: 1, forced: 1 }, x, '흉내허브'));
-        L.push(useItem(x, '흉내허브'));
-      }
-    }
+    if (Object.keys(UPS).length && !op.temp && RUNB && m.side) L.push(...rankMirror(m, UPS));
     return L;
   }
   /* 11-05 망령 「기술 초읽기류 — 미래예지 같은 건 안 건드리고, T 카운트를 +1 하면서 필드의 상태 T 를 줄이는 느낌」:
@@ -4832,6 +4986,16 @@ window.OM_FX = (() => {
       op.cs = stEn(m[1]) || m[1];
       return true;
     }
+    /* 12-05 망령 「만들어」 (하시히메 『질투희의 희열』 「아군이 「화상」 상태일 때」): 아군상태:화상 = 필드 위 같은 편(자신 포함)에 그 상태인 포켓몬이 살아 있을 때 */
+    if ((m = w.match(/^아군상태[:：](.+)$/))) {
+      op.ast = stEn(m[1]) || m[1];
+      return true;
+    }
+    /* 12-05 망령 「만들어」 (따라큐 『수수께끼 탈』 「「특성 : 탈」이 발동하지 않았을 때」): 탈미발동 = 이 포켓몬의 탈이 아직 안 깨졌을 때 (웹툴 dsgUsed) */
+    if (w === '탈미발동') {
+      op.dsg0 = 1;
+      return true;
+    }
     if ((m = w.match(/^날씨[:：](.+)$/))) {
       op.wx = sp(m[1]);
       return true;
@@ -5310,6 +5474,8 @@ window.OM_FX = (() => {
     if (op.dx) s += ' 해석됨';
     if (op.ndx) s += ' 미해석';
     if (op.dg) s += ' 변장중';
+    if (op.dsg0) s += ' 탈미발동';
+    if (op.ast) s += ' 아군상태:' + stKo(op.ast);
     if (op.oni) s += ' 상대빈손';
     if (op.fmn) s += ' 폼:' + String(op.fmn).replace(/\s/g, '');
     if (op.odx) s += ' 상대해석됨';
@@ -5375,6 +5541,8 @@ window.OM_FX = (() => {
     'dx',
     'ndx',
     'dg',
+    'dsg0',
+    'ast',
     'oni',
     'fmn',
     'odx',
@@ -5584,6 +5752,11 @@ window.OM_FX = (() => {
     }
     return o;
   }
+  function allyHasState(own, en) {
+    const B0 = RUNB || (((window.OM_APP || {}).ST || {}).state || {}).battle || {};
+    const me = teamOf(B0, own);
+    return Object.values(B0.mons || {}).some(x => x && x.entry && alive(x) && teamOf(B0, x) === me && (x.states || {})[en]);
+  }
   function hasCond(e) {
     return (
       !!e &&
@@ -5717,6 +5890,8 @@ window.OM_FX = (() => {
     if (e.dx && !analyzedBy(own)) return false;
     if (e.ndx && analyzedBy(own)) return false;
     if (e.dg && !(own && own.disg)) return false;
+    if (e.dsg0 && !(own && !own.dsgUsed)) return false;
+    if (e.ast && !allyHasState(own, e.ast)) return false;
     if (e.oni && !(oth && !itemNames(oth).length)) return false;
     if (e.fmn) {
       const nq = x => String(x || '').replace(/\s/g, '');
@@ -7694,6 +7869,8 @@ window.OM_FX = (() => {
           W.whl ? { whl: 1, wc: W.c } : {}
         );
       }
+      case '특성교환':
+        return { k: 'abswap', tgt: tgtOf(words) || 'enemy1' }; /* 12-05 「특성교환 [대상]」 = 자신과 대상의 특성을 맞바꾼다 (기술 : 스킬스왑) */
       case '포텐셜무효': {
         const W = pullWhile(words);
         return { k: 'potoff', whl: 1, wc: W.c };
@@ -8230,8 +8407,11 @@ window.OM_FX = (() => {
         for (let i = words.length - 1; i >= 0; i--) if (condTok(words[i], op)) words.splice(i, 1);
         return op;
       } /* 11-23 「특성무시 타입:불꽃」 · 「특성무시 타입:독 단일」 · 「특성무시 기술:X」 = 그 기술일 때만 (신성화의 성염 · 괴이・팔진풍벽) */
-      case '해석차단':
-        return has('소지품') ? { k: 'sp', sp: 'nodex', item: 1 } : { k: 'sp', sp: 'nodex' }; /* 11-23 해석차단 소지품 = 소지품 해석만 막는다 */
+      case '해석차단': {
+        const op = has('소지품') ? { k: 'sp', sp: 'nodex', item: 1 } : { k: 'sp', sp: 'nodex' }; /* 11-23 해석차단 소지품 = 소지품 해석만 막는다 */
+        for (let i = words.length - 1; i >= 0; i--) if (condTok(words[i], op)) words.splice(i, 1);
+        return op;
+      } /* 12-05 「해석차단 탈미발동」 — 조건 낱말은 spOf 가 자신 쪽으로 따진다 */
       case '기술타입': {
         const fr = types();
         const to = KO_TYPE[words[words.length - 1]] || '';
@@ -8918,6 +9098,9 @@ window.OM_FX = (() => {
         case 'potoff':
           L.push('포텐셜무효' + (op.whl ? condStr(op.wc || {}) + ' 동안' : ''));
           break;
+        case 'abswap':
+          L.push('특성교환' + tga(op.tgt));
+          break;
         case 'item':
           L.push(
             '소지품' +
@@ -9217,7 +9400,7 @@ window.OM_FX = (() => {
                 mold: () => '특성무시' + T + condStr(op) + (op.rng === 'single' ? ' 단일' : op.rng === 'multi' ? ' 전체기' : ''),
                 keeptype: () => '타입유지' + T,
                 wxdemerit: () => '날씨디메리트무시',
-                nodex: () => '해석차단' + (op.item ? ' 소지품' : ''),
+                nodex: () => '해석차단' + (op.item ? ' 소지품' : '') + condStr(op),
                 mvtype: () => '기술타입 ' + (op.from ? '타입:' + (TYPE_KO[op.from] || op.from) : op.mv || '전부') + ' ' + (TYPE_KO[op.to] || op.to),
                 ext: () => '지속연장 ' + ((op.what || []).join(',') || '날씨') + ' +' + op.n + condStr(op),
                 scrappy: () =>
