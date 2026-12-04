@@ -37,7 +37,7 @@ const MISAG_DEF = {
   uqOn: '1',
   uqOnce: '0.5',
   awExcl: '2',
-  plCut: 'B-:1, B:2, A:2',
+  plCut: 'C:1, B-:1, B:1, A:2, AA:2, AAA:2',
   g3: 'D:2:0, C:3:0, B:3:2, A:3:4',
   twoB1: '1',
   twoRole: '1',
@@ -389,6 +389,7 @@ const misagExclPen = t => {
   return e ? (mHasB(e) ? mnum('exclB') : 0) + (mHasA(e) && misagAbA(t) === 'excl' ? mnum('exclA') : 0) : 0;
 };
 /* 11-01 망령 「각성체는 (능력 표의) 상시 제한을 받지 않게 하는 대신 기본 전체 수를 깐다 — B-1 에서 1개 · B-2 에서 2개 · A 에서 2개」: PL 4체 몫(능력 표 6체 개수)에서 뺀다. 룰 상수 미사그 plCut 「능력:개수」 */
+/* 12-04 망령 「D 0 · C 1 · B- 2 · B 3 · A 4 · AA 6 이게 맞을 듯. 각성체 +2 를 고려해서 빼야지」: PL 4체 몫 = 6체 개수 − C · B- · B 1 · A 이상 2 (AAA 는 같은 꼴로 10 − 2 = 8) */
 function misagPlCut(t) {
   const r = String((t.ranks || {})['능력'] || '').trim();
   const L = String(MR().plCut ?? MISAG_DEF.plCut)
@@ -397,6 +398,14 @@ function misagPlCut(t) {
     .filter(x => x[0]);
   const hit = L.find(x => x[0] === r) || L.find(x => x[0] === strip(r) && !/[+-]$/.test(x[0]));
   return hit ? Math.max(0, +hit[1] || 0) : 0;
+}
+/* 12-04 망령 「패널티 반영이 안 되는 듯」 → 「PL 몫에서 먼저」: 능력 대가의 전용 −n 은 PL 4체 몫(능력 표 − 상시 자유)에서 먼저 빼고,
+   PL 몫이 0 이 되어 다 못 뺀 나머지(spill)는 각성체 몫(awExclCap)에서 뺀다 — 예전엔 0 아래로 내려간 몫이 그냥 사라졌다 */
+function misagExclCaps(t) {
+  const plBase = Math.max(0, abilLimitsBase(t.ranks['능력']).x - misagPlCut(t));
+  const pen = misagExclPen(t);
+  const spill = Math.max(0, pen - plBase);
+  return { pl: plBase - Math.min(pen, plBase), aw: Math.max(0, awExclCap(t) - spill), spill };
 }
 const misagUqPen = t => (mHasA(misagEff(t).능력) && misagAbA(t) === 'uq' ? mnum('uqA') : 0);
 /* 고유 포텐셜 점수: 상시 1 · 단발(【N/시】) 0.5. 능력 랭크의 「고유 표시」(예: 2 (상시1+단발1))에서 상한을 읽는다 */
@@ -551,16 +560,20 @@ function misagTwoChecks(t) {
     A.forEach((p, i) => {
       if (has[i] > per) out.push(`${tag} — ${p.name || '이름 없음'} 전용 포텐셜 ${has[i]} / ${per}개 (각성체는 1체에 ${per}개)`);
     });
+    const XC = misagExclCaps(t);
     {
-      const capT = awExclCap(t),
+      const capT = XC.aw,
         tot = has.reduce((a, b) => a + b, 0);
-      if (tot > capT) out.push(`${tag} — 전용 포텐셜 합 ${tot} / ${capT}개 (2체 합 · 능력 AA 이상 ${per * 2}개)`);
+      if (tot > capT)
+        out.push(
+          `${tag} — 전용 포텐셜 합 ${tot} / ${capT}개 (2체 합 · 능력 AA 이상 ${per * 2}개${XC.spill ? ` · PL 몫에서 다 못 뺀 능력 대가 −${XC.spill}` : ''})`
+        );
     } /* 11-05 19:44 망령 「각성체는 2개가 기본 · 능력 AA 만 4」 */
     if (dOne && has.filter(n => n > 0).length > 1)
       out.push(`${tag} — 능력 D 는 각성체 1체만 전용 포텐셜을 받습니다 (지금 ${has.filter(n => n > 0).length}체)`);
     const PL = t.pokemon.filter(p => !awOf(t, p)),
       pc = misagPlCut(t),
-      xcap = Math.max(0, abilLimitsBase(t.ranks['능력']).x - misagExclPen(t) - pc),
+      xcap = XC.pl,
       xn = PL.reduce((a, p) => a + exclAll(p).length, 0);
     if (xn > xcap)
       out.push(
@@ -754,6 +767,11 @@ function rulesNormalize(db) {
         '자신 이외의 아군 중 특정 타입이 한 체도 없으면 자신은 행동 불능이 되고, 자신의 포텐셜도 발동하지 않는다. (6체: 필드 위 아군 중 특정 타입 · 2체 기준: 타입을 세지 않고, 필드 위에 자신 이외의 아군이 없거나 자신의 타입이 바뀌어 있으면 행동 불능)'
     )
       r[2] = MISAG_ITEMS_DEF.find(x => x[0] === 'A-1')[2];
+  /* 12-04 망령 「PL 전용 D 0 · C 1 · B- 2 · B 3 · A 4 · AA 6」: 공유 규칙의 plCut 이 옛 기본값 그대로면 새 기본값으로 */
+  if (!(+R.misag.v >= 8)) {
+    if (String(R.misag.plCut || '').replace(/\s/g, '') === 'B-:1,B:2,A:2') R.misag.plCut = MISAG_DEF.plCut;
+    R.misag.v = 8;
+  }
   if (!R.invest || typeof R.invest !== 'object') R.invest = {};
   for (const k in d.invest) if (R.invest[k] == null) R.invest[k] = d.invest[k];
   /* 10-30 망령 「메인 2점 + 덤프 1점은 전체 룰」: 투자 3회 · D 4회 → 2회 · D 3회 (예전 기본값일 때만) */

@@ -2011,12 +2011,11 @@ function exclSnap(t) {
   if (isMisag(t)) {
     const A = awList(t),
       PL = t.pokemon.filter(p => !awOf(t, p));
-    const per = mnum('awExcl'),
-      dOne = strip(t.ranks['능력']) === 'D';
+    const XC = misagExclCaps(t);
     return {
       u: PL.reduce((a, p) => a + exclAll(p).length, 0),
-      m: Math.max(0, abilLimitsBase(t.ranks['능력']).x - xp - misagPlCut(t)),
-      aw: { u: A.reduce((a, p) => a + exclAll(p).length, 0), m: A.length ? awExclCap(t) : 0 }
+      m: XC.pl,
+      aw: { u: A.reduce((a, p) => a + exclAll(p).length, 0), m: A.length ? XC.aw : 0 }
     };
   }
   /* 11-05 19:44 망령 「각성체는 2개가 기본 · 능력 AA 만 4」 */ const L = abilLimits(t.ranks['능력'], t.solo);
