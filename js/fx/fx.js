@@ -4996,6 +4996,14 @@ window.OM_FX = (() => {
       op.dsg0 = 1;
       return true;
     }
+    /* 12-05 (날렵한 가고일 『가고일은 하늘에 있고』 「「타입 : 비행」일 때」): 자신타입:비행 = 이 효과를 가진 포켓몬이 지금 그 타입일 때 (여럿이면 그중 하나) */
+    if ((m = w.match(/^자신타입[:：](.+)$/))) {
+      op.mty = m[1]
+        .split(/[,/·]/)
+        .map(x => KO_TYPE[x.trim()] || x.trim())
+        .filter(Boolean);
+      return true;
+    }
     if ((m = w.match(/^날씨[:：](.+)$/))) {
       op.wx = sp(m[1]);
       return true;
@@ -5475,6 +5483,7 @@ window.OM_FX = (() => {
     if (op.ndx) s += ' 미해석';
     if (op.dg) s += ' 변장중';
     if (op.dsg0) s += ' 탈미발동';
+    if (op.mty && op.mty.length) s += ' 자신타입:' + op.mty.map(t => TYPE_KO[t] || t).join(',');
     if (op.ast) s += ' 아군상태:' + stKo(op.ast);
     if (op.oni) s += ' 상대빈손';
     if (op.fmn) s += ' 폼:' + String(op.fmn).replace(/\s/g, '');
@@ -5543,6 +5552,7 @@ window.OM_FX = (() => {
     'dg',
     'dsg0',
     'ast',
+    'mty',
     'oni',
     'fmn',
     'odx',
@@ -5891,6 +5901,7 @@ window.OM_FX = (() => {
     if (e.ndx && analyzedBy(own)) return false;
     if (e.dg && !(own && own.disg)) return false;
     if (e.dsg0 && !(own && !own.dsgUsed)) return false;
+    if (e.mty && e.mty.length && !(own && typesOf(own).some(t => e.mty.includes(t)))) return false;
     if (e.ast && !allyHasState(own, e.ast)) return false;
     if (e.oni && !(oth && !itemNames(oth).length)) return false;
     if (e.fmn) {
