@@ -2431,7 +2431,7 @@ window.OM_FX = (() => {
               else if (healInv(self)) healInvHit(self, d, L, name, healInv(self));
               else if (noHeal(self, 'drain', b)) L.push(`${self.name} ${noHeal(self, 'drain', b)} — 드레인이 발동하지 않는다`);
               else {
-                const hc = healCut(self, d);
+                const hc = healCut(self, d, '드레인');
                 const h = Math.min(hc ? hc.v : d, self.hp.max - self.hp.cur);
                 self.hp.cur += h;
                 L.push(`${self.name} 「${name}」 드레인 +${h}${hc ? ` (${hc.why})` : ''} (HP ${self.hp.cur}/${self.hp.max})`);
@@ -2830,12 +2830,13 @@ window.OM_FX = (() => {
                   { key, name, kind: op.kind || '', until: op.turns > 0 ? (+b.turn || 0) + op.turns - 1 : -1 },
                   condCopy(op),
                   op.uses > 0 ? { uses: +op.uses } : {},
+                  op.heal ? { heal: 1 } : {},
                   op.pc ? { pc: +op.pc, pcl: op.pcl || '' } : {}
                 )
               );
             }
             L.push(
-              `${m.name} ${op.mode === 'on' ? '' : '해제 — '}${NOIND_KO[op.kind || '']}${op.mode === 'on' && hasCond(op) ? ' (' + condStr(op).trim() + (op.types && op.types.length ? ' 타입:' + op.types.map(t => TYPE_KO[t] || t).join(',') : '') + ')' : ''}${op.uses > 0 ? ' · ' + op.uses + '회' : ''}${op.pc ? ' · ' + (op.pcl || op.pc + '%') + ' 판정마다' : ''}`
+              `${m.name} ${op.mode === 'on' ? '' : '해제 — '}${NOIND_KO[op.kind || '']}${op.heal ? ' (비례 회복도 반감)' : ''}${op.mode === 'on' && hasCond(op) ? ' (' + condStr(op).trim() + (op.types && op.types.length ? ' 타입:' + op.types.map(t => TYPE_KO[t] || t).join(',') : '') + ')' : ''}${op.uses > 0 ? ' · ' + op.uses + '회' : ''}${op.pc ? ' · ' + (op.pcl || op.pc + '%') + ' 판정마다' : ''}`
             );
           }
           break;
@@ -3209,6 +3210,16 @@ window.OM_FX = (() => {
               )
             );
           }
+          break;
+        }
+        case 'reveal': {
+          const ts = (await targets(b, self, op.tgt || 'self', ctx)).filter(m => m && teamOf(b, m) === teamOf(b, self));
+          const vws = revealViewers(b, self);
+          L.push(
+            `「${name}」 데이터 ${op.asDex ? '해석시킴' : '공개'}${ts.length ? ' → ' + ts.map(m => m.name).join(' · ') : ' — 대상 없음'}${vws.length ? '' : ' (볼 상대 없음)'}`
+          );
+          if (ts.length && vws.length && window.OM_DEX_UI && ctx.viewer !== undefined)
+            setTimeout(() => revealRun(ts, vws, op, name, self).catch(e => console.warn('reveal', e)), 400);
           break;
         }
         case 'suprest': {
@@ -4447,10 +4458,36 @@ window.OM_FX = (() => {
     회복을 주는 곳(효과 · 지령 · 4식 · 기술 · 드레인 · 소지품 · 턴 종료)이 값을 이걸로 줄인다. HP 창에서 손으로 넣는 회복은 그대로. 돌려줌 {v, why} 또는 null */
   /* 11-29 00:29 망령 「주인의 호령 회복은 예외로 두자」: 반감하지 않는 회복 (src = 효과 이름) */
   const HEAL_CUT_FREE = [/주인의\s*호령/];
+  /* 12-05 망령 「데이터 공개 — 만들어서 자동화」: 구문 「공개 [자신|아군1체|아군전체]」 — 대상의 데이터를 상대 트레이너 모두에게 전체 해석한 것처럼 보이게 한다.
+    공개 = 스스로 보여 주는 것이라 해석 차단을 뚫고, 상대의 「해석했을 때」 대신 이쪽의 「데이터가 공개되었을 때」(om:dexreveal)를 부른다.
+    「상대해석」 = 「상대는 자신의 데이터를 해석한다(해석시킨다)」 — 상대가 효과로 해석한 것과 같다 (해석 차단에 막히고 상대의 「해석했을 때」가 발동) */
+  function revealViewers(b, self) {
+    const mine = teamOf(b, self);
+    return Object.values((b && b.trainers) || {})
+      .filter(t => t && t.id && teamOf(b, { tid: t.id, side: t.side }) !== mine)
+      .map(t => t.id);
+  }
+  async function revealRun(ts, vws, op, name, self) {
+    const by = { free: true, quiet: true, by: name, byMid: (self && self.id) || '' };
+    for (const tg of ts) {
+      for (const vw of vws)
+        await window.OM_DEX_UI.analyze(vw, tg.id, Object.assign({}, by, op.asDex ? { via: 'fx' } : { forced: true, reveal: true, via: 'reveal' }));
+      if (!op.asDex) window.dispatchEvent(new CustomEvent('om:dexreveal', { detail: { mid: tg.id, by: name, byMid: by.byMid } }));
+    }
+  }
+  /* 12-05 망령 「②【야생】/자신이 받는 비례 대미지(회복)를 반감한다」(두목의 특권 · 차원의 특권): 구문 「비례무시 반감 회복」 = 비례 대미지 반감 + 비례 회복 반감.
+    드레인(준 대미지에 비례)은 비례 회복이 아니라서 빼고, 레이드 반감과 겹쳐도 한 번만 반감한다 */
+  function healCutWhy(m, src) {
+    const raid = m.raid && +m.raid.segments > 0 && !(src && HEAL_CUT_FREE.some(re => re.test(String(src))));
+    if (raid) return '레이드 보스 회복 반감';
+    if (src === '드레인') return '';
+    const e = noindHit(m, 'half');
+    return e && e.kind === 'half' && e.heal ? `비례 회복 반감 — ${e.name || '비례 반감'}` : '';
+  }
   function healCut(m, v, src) {
-    if (!m || !m.raid || !(+m.raid.segments > 0) || !(+v > 0)) return null;
-    if (src && HEAL_CUT_FREE.some(re => re.test(String(src)))) return null;
-    return { v: Math.max(1, Math.floor(+v / 2)), why: '레이드 보스 회복 반감' };
+    if (!m || !(+v > 0)) return null;
+    const why = healCutWhy(m, src);
+    return why ? { v: Math.max(1, Math.floor(+v / 2)), why } : null;
   }
   /* 11-29 망령 「비례 대미지 반감 자동화 안 된 듯」(그란돈 『차원의 특권』 ② 자신이 받는 비례 대미지를 반감한다): 구문 「비례무시 반감」 —
     비례 대미지를 주는 곳(턴 종료 상태 · 날씨 · 설치기 · 소지품 · 반동 · 효과의 대미지)이 이걸로 값을 줄인다. 돌려줌 {v, name} 또는 null */
@@ -6474,7 +6511,7 @@ window.OM_FX = (() => {
     for (const e of (m.fx && m.fx.noind) || [])
       out.push({
         t: e.kind === 'switch' ? '교대 무시' : e.kind === 'freesw' ? '반드시 교대' : e.kind === 'half' ? '비례 반감' : '비례 무시',
-        title: e.name + ' — ' + NOIND_KO[e.kind || ''],
+        title: e.name + ' — ' + NOIND_KO[e.kind || ''] + (e.heal ? ' (비례 회복도 반감)' : ''),
         id: 'noind:' + e.key,
         name: e.name
       });
@@ -7704,6 +7741,7 @@ window.OM_FX = (() => {
         if (has('화상')) kind = 'burn';
         if (has('독')) kind = 'poison';
         if (has('반감')) kind = 'half';
+        const healToo = kind === 'half' && has('회복');
         /* 11-25 망령 「②「화상」에 의한 비례 대미지를 받지 않는다」: 비례무시 화상 · 비례무시 독(독 · 맹독) — 턴 끝 상태 대미지만 */ const mode =
           has('해제') ? 'off' : 'on';
         const ui = words.findIndex(w => /^\d+회$/.test(w));
@@ -7711,6 +7749,7 @@ window.OM_FX = (() => {
         /* 11-09 감우 54-A: 기술별 · 조건부 반동 무시 (기술: · 상대타입: · 상태: · 자진설치: …) · 「1회」 = 한 번 쓰면 사라짐 · 「반동빈사」 = 반동으로는 빈사가 되지 않는다 */ const op =
           { k: 'noind', tgt, mode, kind, turns: tl != null ? tl : -1 };
         if (uses > 0) op.uses = uses;
+        if (healToo) op.heal = 1;
         const tg = tagW();
         if (tg.length) op.tg = tg;
         const ty = types();
@@ -8119,6 +8158,10 @@ window.OM_FX = (() => {
         const t = tgtOf(words);
         return Object.assign({ k: 'dex', mode: 'scouter' }, t && t !== 'enemy1' ? { tgt: t } : {}, has('강제') ? { force: 1 } : {});
       } /* 11-21: 대상 낱말 (없으면 상대 1체) · 11-26: 「강제」 = 해석 차단을 무시 */
+      case '공개': {
+        const t = tgtOf(words);
+        return Object.assign({ k: 'reveal' }, t && t !== 'self' ? { tgt: t } : {}, has('상대해석') ? { asDex: 1 } : {});
+      } /* 12-05: 대상 낱말 (없으면 자신) · 「상대해석」 = 「상대는 자신의 데이터를 해석한다」 꼴 */
       case '소지품해석': {
         const t = tgtOf(words);
         return Object.assign({ k: 'itemdex' }, t && t !== 'enemy1' ? { tgt: t } : {});
@@ -8917,6 +8960,7 @@ window.OM_FX = (() => {
                 poison: ' 독',
                 half: ' 반감'
               }[op.kind || ''] +
+              (op.heal ? ' 회복' : '') +
               ty(op.types) +
               (op.tg && op.tg.length ? ' 태그:' + op.tg.join(',') : '') +
               condStr(op) +
@@ -9126,6 +9170,9 @@ window.OM_FX = (() => {
           break;
         case 'dex':
           L.push('해석' + (op.tgt ? tg(op.tgt) : '') + (op.force ? ' 강제' : ''));
+          break;
+        case 'reveal':
+          L.push('공개' + (op.tgt ? tg(op.tgt) : '') + (op.asDex ? ' 상대해석' : ''));
           break;
         case 'itemdex':
           L.push('소지품해석' + (op.tgt ? tg(op.tgt) : ''));
