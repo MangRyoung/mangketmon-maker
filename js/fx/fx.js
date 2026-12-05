@@ -3213,7 +3213,7 @@ window.OM_FX = (() => {
           const ts = (await targets(b, self, op.tgt || 'enemy1', ctx)).filter(m => m && teamOf(b, m) !== teamOf(b, self));
           L.push(`「${name}」 데이터 해석${ts.length ? ' → ' + ts.map(m => m.name).join(' · ') : ' — 대상 없음'}`);
           if (ts.length && window.OM_DEX_UI && ctx.viewer !== undefined) {
-            const vw = ctx.viewer || self.tid;
+            const vw = fxDexViewer(self, ctx);
             const one = ts.length === 1;
             ts.forEach((tg, i) =>
               setTimeout(
@@ -3298,7 +3298,7 @@ window.OM_FX = (() => {
           }
           L.push(`「${name}」 소지품 해석${ts.length ? ' → ' + ts.map(m => m.name).join(' · ') : ' — 대상 없음'}`);
           if (ts.length && window.OM_DEX_UI && window.OM_DEX_UI.analyzeItem && ctx.viewer !== undefined) {
-            const vw = ctx.viewer || self.tid;
+            const vw = fxDexViewer(self, ctx);
             ts.forEach((tg, i) => setTimeout(() => window.OM_DEX_UI.analyzeItem(vw, tg.id, { by: name }), 400 + i * 200));
           }
           break;
@@ -4651,6 +4651,11 @@ window.OM_FX = (() => {
   /* 12-05 망령 「데이터 공개 — 만들어서 자동화」: 구문 「공개 [자신|아군1체|아군전체]」 — 대상의 데이터를 상대 트레이너 모두에게 전체 해석한 것처럼 보이게 한다.
     공개 = 스스로 보여 주는 것이라 해석 차단을 뚫고, 상대의 「해석했을 때」 대신 이쪽의 「데이터가 공개되었을 때」(om:dexreveal)를 부른다.
     「상대해석」 = 「상대는 자신의 데이터를 해석한다(해석시킨다)」 — 상대가 효과로 해석한 것과 같다 (해석 차단에 막히고 상대의 「해석했을 때」가 발동) */
+  /* 12-05 망령 「해석 됐다곤 뜨는데 해석은 안 되는」: 효과로 해석하는 쪽 = 효과 주인의 트레이너. 효과를 돌리는 화면(ctx.viewer)은 상대 자리일 수 있다
+    (상대 화면이 시합 개시 · 등장을 돌릴 때 — 비독 『변장자의 관찰』이 로르 샤흐트 몫으로 들어가 자기 포켓몬 설구를 해석했다) */
+  function fxDexViewer(self, ctx) {
+    return (self && self.tid) || ctx.viewer || '';
+  }
   function revealViewers(b, self) {
     const mine = teamOf(b, self);
     return Object.values((b && b.trainers) || {})
