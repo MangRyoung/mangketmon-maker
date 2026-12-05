@@ -5839,6 +5839,8 @@ window.OM_FX = (() => {
     const tm = teamOf(B0, own);
     return Object.values(B0.mons || {}).some(m => m && m.entry && m.hp && m.hp.cur > 0 && teamOf(B0, m) !== tm && analyzedBy(m, tm));
   }
+  /* 12-05 망령 「카미카쿠시 선택이 안 되고 있다」: 도감(dex)은 방에 쌓여 남는다 — 이 배틀에 없는 트레이너(지난 배틀의 진서현)가 해석해 둔 것까지 세어
+    슬렌더 맨 『정체불명의 괴담』(미해석일 때 실패무시)이 꺼져 있었다. 지금 배틀에 앉은 트레이너의 해석만 센다 */
   function analyzedBy(m, team) {
     if (!m) return false;
     const B0 = RUNB || (((window.OM_APP || {}).ST || {}).state || {}).battle || {};
@@ -5846,7 +5848,9 @@ window.OM_FX = (() => {
     for (const tid in D) {
       const L = (D[tid] || {}).list || [];
       if (!L.includes(m.id)) continue;
-      const tm = teamOf(B0, { tid, side: ((B0.trainers || {})[tid] || {}).side });
+      const tr = (B0.trainers || {})[tid];
+      if (!tr) continue;
+      const tm = teamOf(B0, { tid, side: tr.side });
       if (team == null ? tm !== teamOf(B0, m) : tm === team) return true;
     }
     return false;
