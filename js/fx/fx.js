@@ -2051,6 +2051,7 @@ window.OM_FX = (() => {
               }
               o2 = Object.assign({}, o2, { stats: st });
             }
+            o2 = await rankPickSwap(m, o2, self, name, ctx, L);
             L.push(...applyStats(m, o2, self, name));
           }
           break;
@@ -2180,6 +2181,10 @@ window.OM_FX = (() => {
               'dx',
               'ndx',
               'dg',
+              'dsg0',
+              'ast',
+              'mty',
+              'pos',
               'oni',
               'fmn',
               'odx',
@@ -4132,6 +4137,34 @@ window.OM_FX = (() => {
     }
     return null;
   }
+  /* 12-05 망령 「아탈란테는 왜 손으로 해야되는데?」 (아탈란테 얼터 『자가진화』 「「녹기」를 내보낼 때 「소지품 : 검은진흙」을 소모하여 상승하는 능력치를 임의로 변경할 수 있다」):
+     자신이 그 기술로 자기 랭크를 올릴 때 그 소지품을 들고 있으면 물어서 — 고르면 오르는 양을 그 능력 하나로 옮기고 소지품을 쓴다 */
+  const RK_PICK_RE =
+    /「\s*([^」]+?)\s*」\s*(?:을|를)\s*내보낼\s*때\s*「\s*소지품\s*[:：]\s*([^」]+?)\s*」\s*(?:을|를)\s*소모하여\s*상승하는\s*능력치를\s*임의로\s*변경/;
+  async function rankPickSwap(m, op, self, name, ctx, L) {
+    if (op.k !== 'rank' || !self || !m || m.id !== self.id || !ctx || !ctx.choose) return op;
+    const up = Object.values(op.stats || {}).filter(v => +v > 0);
+    if (!up.length) return op;
+    const mv = String(name || '')
+      .replace(/^기술\s*[:：]\s*/, '')
+      .trim();
+    for (const p of [...(self.pots || []), self.excl, ...(self.exclX || [])]) {
+      if (!p || !p.name || (p.ph && !p.apt) || (self.potOff && self.potOff[p.name])) continue;
+      const q = String(p.eff || '').match(RK_PICK_RE);
+      if (!q || q[1].trim() !== mv || !holds(self, q[2].trim())) continue;
+      let r = null;
+      try {
+        r = await ctx.choose(['그대로 둔다', ...PICK5.map(k => STAT_KO[k])], false);
+      } catch (e) {}
+      const i = Array.isArray(r) ? +r[0] : -1;
+      if (!(i >= 1 && i <= PICK5.length)) return op;
+      const k = PICK5[i - 1];
+      L.push(`${self.name} 『${p.name}』 — 「${q[2].trim()}」을 써서 오르는 능력을 「${STAT_KO[k]}」로`);
+      L.push(useItem(self, q[2].trim()));
+      return Object.assign({}, op, { stats: { [k]: up.reduce((a, v) => Math.max(a, +v), 0) } });
+    }
+    return op;
+  }
   function applyStats(m, op, self, name) {
     const L = [];
     const rr = rankRandSwap(m, op, self, name);
@@ -4878,6 +4911,7 @@ window.OM_FX = (() => {
     const stateOk = (m, want) => (String(want)[0] === '!' ? !hs(m, String(want).slice(1)) : hs(m, want));
     if (e.cs && !stateOk(own, e.cs)) return false;
     if (e.os && !stateOk(oth, e.os)) return false;
+    if (e.pos && !(q && q.front != null && (e.pos === 'front') === !!q.front)) return false;
     for (const r of e.sc || []) {
       const v = +((own && own.states) || {})[r.st];
       if (!(v > 0) || (r.o === 'eq' ? v !== r.v : r.o === 'le' ? v > r.v : v < r.v)) return false;
@@ -4995,6 +5029,11 @@ window.OM_FX = (() => {
     /* 12-05 망령 「만들어」 (따라큐 『수수께끼 탈』 「「특성 : 탈」이 발동하지 않았을 때」): 탈미발동 = 이 포켓몬의 탈이 아직 안 깨졌을 때 (웹툴 dsgUsed) */
     if (w === '탈미발동') {
       op.dsg0 = 1;
+      return true;
+    }
+    /* 12-05 망령 「아탈란테는 왜 손으로」 (『마저궁의 저돌』 「「정면」에 내보내는 기술 · 「대각」에 내보내는 기술」): 정면대상 = 맞는 쪽이 같은 에리어(마주 보는 자리) · 대각대상 = 다른 에리어 (웹툴 q.front) */
+    if (w === '정면대상' || w === '대각대상') {
+      op.pos = w === '정면대상' ? 'front' : 'diag';
       return true;
     }
     /* 12-05 (날렵한 가고일 『가고일은 하늘에 있고』 「「타입 : 비행」일 때」): 자신타입:비행 = 이 효과를 가진 포켓몬이 지금 그 타입일 때 (여럿이면 그중 하나) */
@@ -5484,6 +5523,7 @@ window.OM_FX = (() => {
     if (op.ndx) s += ' 미해석';
     if (op.dg) s += ' 변장중';
     if (op.dsg0) s += ' 탈미발동';
+    if (op.pos) s += op.pos === 'front' ? ' 정면대상' : ' 대각대상';
     if (op.mty && op.mty.length) s += ' 자신타입:' + op.mty.map(t => TYPE_KO[t] || t).join(',');
     if (op.ast) s += ' 아군상태:' + stKo(op.ast);
     if (op.oni) s += ' 상대빈손';
@@ -5554,6 +5594,7 @@ window.OM_FX = (() => {
     'dsg0',
     'ast',
     'mty',
+    'pos',
     'oni',
     'fmn',
     'odx',
