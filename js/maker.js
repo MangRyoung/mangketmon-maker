@@ -13822,7 +13822,7 @@ addEventListener('resize', () => {
   clearTimeout(fitLog.t);
   fitLog.t = setTimeout(fitLog, 80);
 });
-const LOGV = '20261205c'; /* 로그 정리기 판 (캐시 깨기) */
+const LOGV = '20261206a'; /* 로그 정리기 판 (캐시 깨기) */
 function refreshAll() {
   stApply();
   if (S.ui.tab === 'log') {

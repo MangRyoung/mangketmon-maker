@@ -1224,6 +1224,9 @@ async function seedSample(){
 <script>
 (() => {
   const OM = { url: 'https://jsnvqcvwspxzfnhdethl.supabase.co', key: 'sb_publishable_HDcgWnb1QS1P6GOiBPqdAA_yBJNhU7R' };
+  const OREMAS_SITE = 'https://mangryoung.github.io/oremas/';
+  /* 12-05 웹툴 안의 상대 주소(img/extra/… 엑스트라 실루엣)는 웹툴 사이트 주소를 붙인다 — 예전에 저장한 로그 HTML 에도 그 꼴로 남아 있다 */
+  const siteImg = u => (u && /^(\.\/)?img\//.test(u) ? OREMAS_SITE + u.replace(/^\.\//, '') : u || '');
   const SAFE_SRC = /^(https?:\/\/|data:image\/)/i; /* 그림 주소는 http(s) · data:image 만 (javascript: 같은 주소는 버린다) */
   const DICE_TITLE = /\d*d\d+|[«»=]|rolled|굴림|판정/i;
 
@@ -2450,13 +2453,19 @@ ${c.how || c.tot || (c.dice || []).length ? `<span class="bc-calc">${c.how ? `<s
       const a = s[+x.standActive || 0] || s[0];
       return (a && a.src) || '';
     };
+    /* 12-05 망령 「로그에 엑스트라는 이미지가 안 나온다」: 엑스트라(rp.extras — 관계도에 없는 실루엣 인물)도 찾는다.
+      기본 실루엣은 웹툴 안의 상대 주소라 웹툴 사이트 주소를 붙인다 */
+    const E = Object.values((state.rp || {}).extras || {});
+    const extraImg = x => siteImg(x.img || `img/extra/${x.type}.webp`);
     const byName = n => {
       const t = Object.values(T).find(x => x.name === n);
       if (t) return t.image || stand(t);
       const m = Object.values(M).find(x => x.name === n && x.image);
       if (m) return m.image;
       const g = N.find(x => x.name === n);
-      return g ? g.img || stand(g) : '';
+      if (g) return g.img || stand(g);
+      const ex = E.find(x => x.name === n);
+      return ex ? extraImg(ex) : '';
     };
     const out = {};
     for (const m of msgs) {
@@ -2797,7 +2806,7 @@ ${c.how || c.tot || (c.dice || []).length ? `<span class="bc-calc">${c.how ? `<s
     for (const m of msgs) {
       if (!m.name || por[m.name] !== undefined) continue;
       const base = m.name.replace(/^📱 /, '');
-      por[m.name] = (p.por || {})[m._as || base] || (p.por || {})[base] || '';
+      por[m.name] = siteImg((p.por || {})[m._as || base] || (p.por || {})[base] || '');
     }
     return { title: `${p.name || p.room || '오레마스'} · 오레마스${p.exported ? ' ' + p.exported.slice(0, 10) : ''}`, msgs, por };
   }
@@ -2873,7 +2882,7 @@ ${c.how || c.tot || (c.dice || []).length ? `<span class="bc-calc">${c.how ? `<s
       }
       const nm = msgs.at(-1) && msgs.at(-1).name;
       if (nm && !por[nm]) {
-        const u = bgUrl(el.querySelector('.av'));
+        const u = siteImg(bgUrl(el.querySelector('.av')));
         if (u && SAFE_SRC.test(u)) por[nm] = u;
       }
     });
