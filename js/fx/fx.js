@@ -1153,7 +1153,9 @@ window.OM_FX = (() => {
       (!RUNTS || hasSt(m, RUNTS)) &&
       tgtXOk(m) &&
       (!RUNONLY || m.id === RUNONLY);
-    const live = Object.values(b.mons || {}).filter(m => m.entry && alive(m) && (m === self || pre(m)));
+    /* 12-05 망령 「수로쪽」 (핀 뱃지 『우라바이트』 【퇴장 (상대, 통상 교대)】/대상에게 …): ctx.offIds = 막 필드를 떠난 포켓몬도 대상 후보로 */
+    const offOk = m => !!(ctx && ctx.offIds && ctx.offIds.includes(m.id));
+    const live = Object.values(b.mons || {}).filter(m => (m.entry || offOk(m)) && alive(m) && (m === self || pre(m)));
     const allies = live.filter(m => teamOf(b, m) === tm),
       enemies = live.filter(m => teamOf(b, m) !== tm && (!RUNTDX || analyzedBy(m, tm)));
     /* 11-23 망령 「해봐」(마지막 라인의 황금 — 「상대 1체」를 두 번 고름): 한 번의 발동 안에서는 같은 낱말(상대1체 · 아군1체 …)로 고른 포켓몬을 다음 줄이 그대로 쓴다 */ const pick =
