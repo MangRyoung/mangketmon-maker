@@ -1,21 +1,22 @@
 /* ── 조각 19_start.js — 시작 · 폰 숫자 칸 ── */
 /* ---------- 시작 ---------- */
-load();
-/* 10-25 망령: 오레마스 「💾 로그 → 정리기에서 열기」 = 제작기 ?tab=log&oremas=방ID — 로그 정리기 탭을 열고 그 방 로그를 바로 불러온다. 주소의 값은 한 번 쓰고 지운다 */
+/* 12-06 망령 「제작기에 로그 정리기를 지우고 세션 노트에 로그 보관소」: 예전 링크(?tab=log · ?oremas=방ID · ?view=로그ID)는 세션 노트의 로그 정리기로 넘긴다 */
+const LOG_MOVED = (() => {
+  const q = new URLSearchParams(location.search);
+  if (q.get('tab') !== 'log' && !q.get('oremas') && !q.get('view')) return false;
+  const to = new URLSearchParams();
+  for (const k of ['oremas', 'view']) if (q.get(k)) to.set(k, q.get(k));
+  location.replace('/mangketmon-notes/logtool/index.html' + (to.toString() ? '?' + to : ''));
+  return true;
+})();
+if (!LOG_MOVED) load();
+/* 주소의 ?tab= 은 한 번 쓰고 지운다 */
 {
   const q = new URLSearchParams(location.search);
-  const om = q.get('oremas'),
-    tb = q.get('tab'),
-    vw = q.get('view');
-  if (om || tb || vw) {
-    if (om || vw) {
-      S.ui.tab = 'log';
-      const f = $('#logFrame');
-      if (f) f.src = 'logtool/index.html?v=' + LOGV + (om ? '&oremas=' + encodeURIComponent(om) : '') + (vw ? '&view=' + encodeURIComponent(vw) : '');
-    } else if (tb && $('#v-' + tb)) S.ui.tab = tb;
-    q.delete('oremas');
+  const tb = q.get('tab');
+  if (tb && !LOG_MOVED) {
+    if ($('#v-' + tb)) S.ui.tab = tb;
     q.delete('tab');
-    q.delete('view');
     try {
       history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
     } catch (e) {}

@@ -11928,14 +11928,6 @@ function openTrainerCard(t) {
     );
   }
 }
-/* 10-22 망령: 로그 탭(logtool/, 같은 출처 iframe)의 「제작기 그림 잇기」가 읽는 캐릭터 그림 목록 */
-window.MKM_CHARS = () =>
-  S.trainers
-    .flatMap(t => [
-      { name: t.name, image: safeImg(t.image) || '', kind: 'trainer' },
-      ...(t.pokemon || []).map(p => ({ name: p.name, image: safeImg(p.image) || '', kind: 'poke' }))
-    ])
-    .filter(x => x.name && x.image);
 /* 11-03 감우 (20번 검토 편의 1): 새 트레이너 · 포켓몬 카드로 스크롤하고 이름 칸에 커서 (터치 화면에선 자판이 튀어 오르지 않게 초점만 안 준다) */
 function goNew(cardId, inputId) {
   requestAnimationFrame(() => {
@@ -13797,17 +13789,12 @@ function refreshTrainer(t) {
     rfBusy = false;
   }
 }
-/* 로그 정리기 iframe 을 남은 창 높이에 딱 맞춘다 (휴대폰 아래 탭 막대는 뺀다) — 제작기 쪽은 스크롤이 없고 정리기 안에서만 스크롤 */
+/* 룰북 iframe 을 남은 창 높이에 딱 맞춘다 (휴대폰 아래 탭 막대는 뺀다) — 10-23 망령. 12-06: 로그 정리기 탭은 세션 노트로 옮겨 걷음 */
 function fitLog() {
-  for (const [fi, vi] of [
-    ['#logFrame', '#v-log'],
-    ['#ruleFrame', '#v-rule']
-  ]) {
-    const f = $(fi),
-      v = $(vi);
-    if (f && v && !v.hidden) fitFrame(f);
-  }
-} /* 10-23 망령: 룰북 탭도 창 높이에 맞춘다 */
+  const f = $('#ruleFrame'),
+    v = $('#v-rule');
+  if (f && v && !v.hidden) fitFrame(f);
+}
 function fitFrame(f) {
   const top = f.getBoundingClientRect().top + window.scrollY;
   let bot = 0;
@@ -13822,15 +13809,8 @@ addEventListener('resize', () => {
   clearTimeout(fitLog.t);
   fitLog.t = setTimeout(fitLog, 80);
 });
-const LOGV = '20261206a'; /* 로그 정리기 판 (캐시 깨기) */
 function refreshAll() {
   stApply();
-  if (S.ui.tab === 'log') {
-    const f = $('#logFrame');
-    if (f && !f.getAttribute('src')) f.src = 'logtool/index.html?v=' + LOGV;
-    requestAnimationFrame(fitLog);
-    return;
-  }
   if (S.ui.tab === 'rule') {
     const f = $('#ruleFrame');
     if (f && !f.getAttribute('src')) f.src = 'rulebook.html?v=202612011935mh';
@@ -18222,10 +18202,6 @@ function showTab(tab) {
     if (vr) vr.hidden = tab !== 'rule';
   }
   {
-    const vl = $('#v-log');
-    if (vl) vl.hidden = tab !== 'log';
-  }
-  {
     const vd = $('#v-dg');
     if (vd) vd.hidden = tab !== 'dg';
   }
@@ -20749,22 +20725,23 @@ window.addEventListener('message', async e => {
 });
 /* ── 조각 19_start.js — 시작 · 폰 숫자 칸 ── */
 /* ---------- 시작 ---------- */
-load();
-/* 10-25 망령: 오레마스 「💾 로그 → 정리기에서 열기」 = 제작기 ?tab=log&oremas=방ID — 로그 정리기 탭을 열고 그 방 로그를 바로 불러온다. 주소의 값은 한 번 쓰고 지운다 */
+/* 12-06 망령 「제작기에 로그 정리기를 지우고 세션 노트에 로그 보관소」: 예전 링크(?tab=log · ?oremas=방ID · ?view=로그ID)는 세션 노트의 로그 정리기로 넘긴다 */
+const LOG_MOVED = (() => {
+  const q = new URLSearchParams(location.search);
+  if (q.get('tab') !== 'log' && !q.get('oremas') && !q.get('view')) return false;
+  const to = new URLSearchParams();
+  for (const k of ['oremas', 'view']) if (q.get(k)) to.set(k, q.get(k));
+  location.replace('/mangketmon-notes/logtool/index.html' + (to.toString() ? '?' + to : ''));
+  return true;
+})();
+if (!LOG_MOVED) load();
+/* 주소의 ?tab= 은 한 번 쓰고 지운다 */
 {
   const q = new URLSearchParams(location.search);
-  const om = q.get('oremas'),
-    tb = q.get('tab'),
-    vw = q.get('view');
-  if (om || tb || vw) {
-    if (om || vw) {
-      S.ui.tab = 'log';
-      const f = $('#logFrame');
-      if (f) f.src = 'logtool/index.html?v=' + LOGV + (om ? '&oremas=' + encodeURIComponent(om) : '') + (vw ? '&view=' + encodeURIComponent(vw) : '');
-    } else if (tb && $('#v-' + tb)) S.ui.tab = tb;
-    q.delete('oremas');
+  const tb = q.get('tab');
+  if (tb && !LOG_MOVED) {
+    if ($('#v-' + tb)) S.ui.tab = tb;
     q.delete('tab');
-    q.delete('view');
     try {
       history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
     } catch (e) {}

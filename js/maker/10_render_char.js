@@ -1769,14 +1769,6 @@ function openTrainerCard(t) {
     );
   }
 }
-/* 10-22 망령: 로그 탭(logtool/, 같은 출처 iframe)의 「제작기 그림 잇기」가 읽는 캐릭터 그림 목록 */
-window.MKM_CHARS = () =>
-  S.trainers
-    .flatMap(t => [
-      { name: t.name, image: safeImg(t.image) || '', kind: 'trainer' },
-      ...(t.pokemon || []).map(p => ({ name: p.name, image: safeImg(p.image) || '', kind: 'poke' }))
-    ])
-    .filter(x => x.name && x.image);
 /* 11-03 감우 (20번 검토 편의 1): 새 트레이너 · 포켓몬 카드로 스크롤하고 이름 칸에 커서 (터치 화면에선 자판이 튀어 오르지 않게 초점만 안 준다) */
 function goNew(cardId, inputId) {
   requestAnimationFrame(() => {

@@ -84,17 +84,12 @@ function refreshTrainer(t) {
     rfBusy = false;
   }
 }
-/* 로그 정리기 iframe 을 남은 창 높이에 딱 맞춘다 (휴대폰 아래 탭 막대는 뺀다) — 제작기 쪽은 스크롤이 없고 정리기 안에서만 스크롤 */
+/* 룰북 iframe 을 남은 창 높이에 딱 맞춘다 (휴대폰 아래 탭 막대는 뺀다) — 10-23 망령. 12-06: 로그 정리기 탭은 세션 노트로 옮겨 걷음 */
 function fitLog() {
-  for (const [fi, vi] of [
-    ['#logFrame', '#v-log'],
-    ['#ruleFrame', '#v-rule']
-  ]) {
-    const f = $(fi),
-      v = $(vi);
-    if (f && v && !v.hidden) fitFrame(f);
-  }
-} /* 10-23 망령: 룰북 탭도 창 높이에 맞춘다 */
+  const f = $('#ruleFrame'),
+    v = $('#v-rule');
+  if (f && v && !v.hidden) fitFrame(f);
+}
 function fitFrame(f) {
   const top = f.getBoundingClientRect().top + window.scrollY;
   let bot = 0;
@@ -109,15 +104,8 @@ addEventListener('resize', () => {
   clearTimeout(fitLog.t);
   fitLog.t = setTimeout(fitLog, 80);
 });
-const LOGV = '20261206a'; /* 로그 정리기 판 (캐시 깨기) */
 function refreshAll() {
   stApply();
-  if (S.ui.tab === 'log') {
-    const f = $('#logFrame');
-    if (f && !f.getAttribute('src')) f.src = 'logtool/index.html?v=' + LOGV;
-    requestAnimationFrame(fitLog);
-    return;
-  }
   if (S.ui.tab === 'rule') {
     const f = $('#ruleFrame');
     if (f && !f.getAttribute('src')) f.src = 'rulebook.html?v=202612011935mh';

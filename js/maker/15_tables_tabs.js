@@ -863,10 +863,6 @@ function showTab(tab) {
     if (vr) vr.hidden = tab !== 'rule';
   }
   {
-    const vl = $('#v-log');
-    if (vl) vl.hidden = tab !== 'log';
-  }
-  {
     const vd = $('#v-dg');
     if (vd) vd.hidden = tab !== 'dg';
   }

@@ -30,8 +30,8 @@
 5. 바뀐 파일의 판 번호(`?v=`)를 올린다(아래 「판 번호 자리」).
 6. push → 라이브에서 데스크톱 · 모바일 둘 다 확인(콘솔 오류 없음 · 고친 화면을 실제로 열어 봄). 새 기능이면 방 시험까지.
 
-### 이 저장소(제작기 · 로그 정리기)에서 걸리는 것
+### 이 저장소(제작기)에서 걸리는 것
 - **조각**: `js/maker/` (20 조각) → `js/maker.js`. `js/fx/fx.js` 가 더 커지면 같은 방식으로 나눈다(`tools/parts.js` 의 `TARGETS` 에 한 줄).
 - **fx 파일(`js/fx/` · `js/potlint.js`)은 웹툴 · 세션 노트 · 시뮬이 그대로 불러 쓴다.** 고치면 ① 제작기 `index.html` ② `js/maker/04_text_notes_fx.js` 의 `loadFx` 안 `'?v=…'` ③ 웹툴 `index.html` 의 `mangketmon-maker/js/…?v=` ④ 세션 노트 `js/wordhelp.js` 의 `?v=` 판 번호를 같이 올린다. 시뮬은 `sim/lib/env.js` `SRC_PATCH` 로 `fx.js` 의 `function rmAll()` · `const r = rm(key) || …` 줄에 끼워 넣는다(그 두 줄을 고치면 웹툴 저장소의 정규식도 확인).
-- **로그 정리기**: `logtool/index.html` 은 `python build.py` 가 만든다. 고치는 곳은 `oremas-addon.html` · `ai-addon.html` · `ui-addon.html` · `discord-addon.html`(디코 링크로 불러오기, 2026-12-05) 뿐이고 `src/original.html` 은 원본 그대로 둔다.
+- **로그 정리기는 세션 노트 저장소로 옮겼다(2026-12-06)** — `mangketmon-notes/logtool/` 에서 고친다. 이 저장소의 `logtool/index.html` · `apitest.html` 은 예전 링크를 새 주소로 넘기는 판일 뿐이다(지우지 않는다).
 - `js/fx/readymade.js` · `js/fx/states.js` · `data/` 는 데이터라 정렬하지 않는다. `js/config.js` 도 손대지 않는다.

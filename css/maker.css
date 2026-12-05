@@ -504,7 +504,7 @@ html.modal-on #mk{overflow:hidden}
  #mk .tabs{position:fixed;left:0;right:0;bottom:0;z-index:40;border-radius:0;margin:0;padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px));background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -2px 10px rgba(0,0,0,.06);gap:0}
  #mk .tabs button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px 5px;font-size:11.5px;min-height:50px;justify-content:center}
  #mk .tabs button::before{font-size:19px;line-height:1;font-weight:400}
- #mk .tabs button[data-tab="rule"]::before{content:"❖"}#mk .tabs button[data-tab="char"]::before{content:"◉"}#mk .tabs button[data-tab="type"]::before{content:"◆"}#mk .tabs button[data-tab="db"]::before{content:"▤"}#mk .tabs button[data-tab="tbl"]::before{content:"∑"}#mk .tabs button[data-tab="notes"]::before{content:"✎"}#mk .tabs button[data-tab="log"]::before{content:"☰"}
+ #mk .tabs button[data-tab="rule"]::before{content:"❖"}#mk .tabs button[data-tab="char"]::before{content:"◉"}#mk .tabs button[data-tab="type"]::before{content:"◆"}#mk .tabs button[data-tab="db"]::before{content:"▤"}#mk .tabs button[data-tab="tbl"]::before{content:"∑"}#mk .tabs button[data-tab="notes"]::before{content:"✎"}
 
  #mk .tabs button.on{background:transparent;box-shadow:none;color:var(--blue,#2563eb)}
  #mk .top{justify-content:space-between}
@@ -524,14 +524,6 @@ html.modal-on #mk{overflow:hidden}
 #v-rule{padding:0}
 #ruleFrame{display:block;width:100%;height:calc(100vh - 110px);min-height:480px;border:0;background:#0f1013}
 @media (max-width:700px){#ruleFrame{height:calc(100vh - 150px)}}
-/* 10-22 로그 정리기 탭 */
-#v-log{padding:0}
-#mk .lgbar{display:flex;align-items:center;gap:10px;padding:6px 12px;border-bottom:1px solid var(--line);background:var(--surface)}
-#logFrame{display:block;width:100%;height:calc(100vh - 150px);min-height:420px;border:0;background:var(--bg)}
-/* 로그 정리기 탭: 화면 폭을 다 쓰고, 창 높이에 맞춘 iframe 하나만 스크롤한다 (fitLog) */
-#mk main:has(>#v-log:not([hidden])){max-width:none;padding:0}
-#mk .lgbar a.btn{text-decoration:none}
-@media (max-width:700px){#mk .lgbar .muted{display:none}#logFrame{height:calc(100vh - 170px)}}
 /* 10-21 필드 전개 (트레이너·포켓몬 각자의 필드 · 스타디움 · 이계 → 오레마스 배틀) */
 #mk .mkflds{margin-top:10px;padding:8px 10px;border:1px dashed var(--line);border-radius:8px}
 #mk .mkfl{display:flex;flex-direction:column;gap:6px;margin-top:6px}
@@ -1014,8 +1006,7 @@ html[data-vt] #mk .pk .ph>.pmain::before{content:"";position:absolute;z-index:-1
 #mk .ordc.ed.z{text-decoration:none}#mk .ordc.ed.z span{text-decoration:line-through}
 /* 10-23 망령: 룰북 · 로그 정리기 탭 — 회색 테두리 상자 없이 화면에 딱 붙이고(창 높이는 fitLog), 로그 정리기 위 제목 줄은 정리기 도구 줄의 「새 창으로」로 옮겼다 */
 #mk main:has(>#v-rule:not([hidden])){max-width:none;padding:0}
-#mk #v-log .lgbar{display:none}
-#ruleFrame,#logFrame{background:var(--bg)}
+#ruleFrame{background:var(--bg)}
 /* 10-24 망령: 폴더 카드 — 트레이너 칩 한 줄(넘치면 얼굴만) · 칩 줄과 「+ 트레이너」 조금 오른쪽 · P4 왼쪽 띠와 안 겹치게 · P4 칩 글씨 보이게 */
 #mk .ftile .fbot{padding-left:10px}
 #mk .ftile .flist{flex-wrap:nowrap!important;overflow:hidden!important}
