@@ -708,7 +708,9 @@ window.MKM_POTLINT = (() => {
     )
       put('필드특성:' + nm(m[1]).join(','), m[0]);
     if (
-      (m = c.match(/「타입\s*[:：]\s*([^」]+)」\s*(?:인\s*(?:상대|대상|포켓몬)(?:에게|에 대한|의)?|에게(?!도)|에 대한)/)) &&
+      (m = c.match(
+        /「타입\s*[:：]\s*([^」]+)」\s*(?:인\s*(?:상대|대상|포켓몬)(?:에게|에 대한|의)?|에게(?!도)|에 대한|(?:을|를)\s*대상으로|의\s*「)/
+      )) &&
       !/적진에\s*$|아군(?:이|에|에게)\s*$/.test(c.slice(Math.max(0, m.index - 6), m.index))
     )
       put('상대타입:' + nm(m[1]).join(','), m[0]);
@@ -729,7 +731,8 @@ window.MKM_POTLINT = (() => {
       put('상대알그룹:' + m[1].trim().replace(/\s+/g, ''), m[0], 1);
       if (m[2]) put('상대성별:' + m[2], m[0], 1);
     }
-    if ((m = c.match(/같은\s*「타입」\s*(?:에\s*대한|인\s*(?:상대|대상|포켓몬)|의\s*(?:상대|포켓몬)|에게)/))) put('같은타입', m[0]);
+    if ((m = c.match(/같은\s*「타입」\s*(?:에\s*대한|인\s*(?:상대|대상|포켓몬)|의\s*(?:상대|포켓몬)|에게)|자신과\s*같은\s*타입의\s*(?:공격|기술)/)))
+      put('같은타입', m[0]); /* 12-07 만다라 「자신과 같은 타입의 공격에 대한」 */
     if ((m = c.match(/다른\s*「타입」\s*(?:에\s*대한|인\s*(?:상대|대상|포켓몬)|의\s*(?:상대|포켓몬)|에게)/))) put('다른타입', m[0]);
     if ((m = c.match(/《([^》]+)》\s*(?:가|이)\s*(?:발동하고|전개되어)\s*있을 때/))) put('이계:' + m[1].replace(/^이계\//, '').trim(), m[0]);
     /* 11-23 17:26 「적진에 「알그룹 : 인간형 (♀)」이 있을 때」 → 적진알그룹:인간형(♀) (필드 위 상대 편에 그런 포켓몬이 살아 있을 때) */
@@ -771,7 +774,9 @@ window.MKM_POTLINT = (() => {
     /* 11-21 망령 「해석된 상대에게 · 적진에 해석된 상대가 있을 때」: 「데이터가 해석된 상대에게」 꼴도 · 「적진에 …있을 때」는 아래 조건 줄(적진해석됨)로 */
     if (
       !/적진에\s*(?:데이터가?\s*)?해석된\s*(?:상대|포켓몬)/.test(c) &&
-      (m = c.match(/(?:『데이터 해석』|데이터 해석)(?:이|을)?\s*(?:된|당한)\s*(?:상대|대상)|(?:데이터가\s*)?해석된\s*(?:상대|대상)/))
+      (m = c.match(
+        /(?:『데이터 해석』|데이터 해석)(?:이|을)?\s*(?:된|당한)\s*(?:상대|대상)|(?:데이터가\s*)?해석된\s*(?:상대|대상)|데이터를\s*해석한\s*(?:상대|대상)/
+      ))
     )
       put('상대해석됨', m[0]);
     if ((m = c.match(/적진에\s*(?:데이터가?\s*)?해석된\s*(?:상대|포켓몬)(?:이|가)?\s*있(?:을 때|으면|는 동안|는 한)/))) put('적진해석됨', m[0]);
@@ -1222,7 +1227,7 @@ window.MKM_POTLINT = (() => {
         }
       } catch (e) {}
     }
-    return wholeFix(text, timeFix(text, chargeFix(text, suggestA(text))));
+    return lineFix(text, wholeFix(text, timeFix(text, chargeFix(text, suggestA(text)))));
   }
   /* 12-05 망령 「만들어」 (카키네 파티): 글이 이 꼴이면 추천 줄을 통째로 바꾼다 — 「확인」으로 묻던 조건을 엔진이 따지는 조건 낱말로 */
   const WHOLE_FIX = [
@@ -1236,6 +1241,156 @@ window.MKM_POTLINT = (() => {
       lines: q => [`면역 ${q[2].replace(/\s/g, '')} 아군전체 아군특성:${q[1].replace(/\s/g, '')} 있는한`]
     }
   ];
+  /* 12-07 망령 「추천기 새로 만든 것들 제대로 추천할 수 있게 재검토 — 좀 이상한 게 있네」: 추천 줄을 손보는 표 — 글 꼴(re)이 맞으면 fix(줄들, 맞은 것, 글) → 새 줄들.
+    새 구문(철거 · 탈진회복 · 무작위 랭크 · 정면대상 · 추격발동 · 타입 추가 · 아군 발동 계기)을 추천하고, 추천이 조건을 흘리던 꼴(설치물 · 다음 기술 · 역할 · 기술 이름 · 특방)을 붙인다 */
+  const PROB_HEAD = { 드물게: '드물게: ', 저확률로: '저확률: ', 중확률로: '중확률: ', 고확률로: '고확률: ' };
+  const PROB_SEC = { 드물게: '1할', 저확률로: '2할', 중확률로: '5할', 고확률로: '6할' };
+  const probHead = t => {
+    const m = String(t).match(/드물게|저확률로|중확률로|고확률로/);
+    return m ? PROB_HEAD[m[0]] : '';
+  };
+  const lineHead = l => l.replace(/^(?:[^:\s]+확률|드물게|반드시)\s*:\s*/, '').split(/\s+/)[0];
+  const qNames = s => [...String(s).matchAll(/「([^」]+)」/g)].map(x => x[1].replace(/\s/g, ''));
+  const RK_KO = '공격|방어|특공|특방|스피드|명중|회피';
+  const LINE_FIX = [
+    { re: /「설치물」에\s*의한\s*비례\s*대미지를\s*받지\s*않는다/, fix: L => L.map(l => (l === '비례무시' ? '비례무시 설치기피해' : l)) },
+    {
+      re: /다음(?:에)?\s*(?:내보내는\s*)?「[^」]+」/,
+      fix: L => L.map(l => (/^비례무시 반동/.test(l) && !/\s1회$/.test(l) ? l + ' 1회' : l))
+    },
+    { re: /「따라가때리기」\s*효과가\s*발동한\s*기술/, fix: L => L.map(l => l.replace(/\s(?:기술|태그):따라가때리기/, ' 추격발동')) },
+    { re: /에\s*대한\s*「\s*회피\s*」\s*(?:을|를)\s*강화/, fix: L => L.map(l => l.replace(/^배율 회피×([\d.]+)(?=\s|$)/, '회피 ×$1')) },
+    {
+      re: /『\s*[^』]+』\s*의\s*【\s*탈진\s*】\s*(?:을|를)\s*회복/,
+      fix: L => (L.some(l => lineHead(l) === '탈진회복') ? L : [...L, '탈진회복'])
+    },
+    {
+      re: /(자진|아군 진영|적진|상대 진영)의\s*((?:「[^」]+」\s*)+)\s*(?:을|를)\s*(?:철거|해제)/,
+      fix: (L, q, t) => {
+        if (L.some(l => lineHead(l) === '철거')) return L;
+        const sd = /적진|상대/.test(q[1]) ? ' 상대' : '';
+        const nm = qNames(q[2]);
+        const ph = probHead(t);
+        const out = [];
+        if (nm.includes('설치물')) out.push(`${ph}철거${sd}`);
+        if (nm.includes('장벽')) out.push(`${ph}철거${sd} 장벽`);
+        const rest = nm.filter(x => x !== '설치물' && x !== '장벽');
+        if (rest.length) out.push(`${ph}철거${sd} 이름:${rest.join(',')}`);
+        return [...L, ...out];
+      }
+    },
+    {
+      re: new RegExp('「\\s*랜덤한\\s*능력(?:치)?\\s*[:：]\\s*([+\\-−])(\\d)\\s*」'),
+      fix: (L, q, t) => {
+        if (L.some(l => /무작위[+\-]/.test(l))) return L;
+        const foe = /(?:상대|대상|정면)의\s*「\s*랜덤한/.test(t) ? ' 상대1체' : '';
+        const out = [...t.matchAll(/「\s*랜덤한\s*능력(?:치)?\s*[:：]\s*([+\-−])(\d)\s*」/g)].map(
+          x => `${probHead(t)}랭크${foe} 무작위${x[1] === '+' ? '+' : '-'}${x[2]}`
+        );
+        return [...L.filter(l => lineHead(l) !== '랭크'), ...out];
+      }
+    },
+    {
+      re: /((?:「[^」]+」\s*){2,})에\s*의한\s*추가\s*행동을\s*얻는다/,
+      fix: (L, q) => (L.length ? L : ['선택:', ...qNames(q[1]).map(n => `- ${n} → 추가행동 ${n}`)])
+    },
+    {
+      re: new RegExp(
+        '「[^」]+」\\s*(?:으로|로)\\s*「[^」]+」\\s*(?:이|가)\\s*상승했을\\s*때\\s*(아군|자신|상대)의\\s*「(' +
+          RK_KO +
+          ')\\s*[:：]\\s*([+\\-])(\\d)」'
+      ),
+      fix: (L, q) =>
+        L.some(l => lineHead(l) === '랭크') ? L : [...L, `랭크${{ 아군: ' 아군1체', 상대: ' 상대1체', 자신: '' }[q[1]]} ${q[2]}${q[3]}${q[4]}`]
+    },
+    {
+      re: new RegExp('아군의\\s*『[^』]+』\\s*(?:이|가)\\s*발동했을\\s*때\\s*「(' + RK_KO + ')\\s*[:：]\\s*([+\\-])(\\d)」'),
+      fix: L => L.map(l => l.replace(/^랭크 (?=(?:공격|방어|특공|특방|스피드|명중|회피)[+\-]\d)/, '랭크 아군1체 '))
+    },
+    {
+      re: /데이터를\s*공개하고[^.。]*대상의\s*「/,
+      fix: L => (L.some(l => /^공개 아군1체/.test(l)) ? L.map(l => l.replace(/^배율 (?!아군)/, '배율 아군1체 ')) : L)
+    },
+    {
+      re: /「(?:정면|대각)」에\s*내보내는\s*기술의\s*「명중」을\s*(?:강화|저하)/,
+      fix: (L, q, t) =>
+        L.length
+          ? L
+          : [...t.matchAll(/「(정면|대각)」에\s*내보내는\s*기술의\s*「명중」을\s*(?:강화|저하)\s*\(\s*([\d.]+)\s*배\s*\)/g)].map(
+              x => `위력 ×1 명중×${x[2]} ${x[1]}대상`
+            )
+    },
+    {
+      re: /「정면」의\s*상대에게\s*「타입\s*[:：]\s*([^」]+)」\s*(?:을|를)\s*추가/,
+      fix: (L, q, t) => (L.length ? L : [`타입 추가 ${q[1].trim()} 정면${/턴\s*종료\s*시\s*까지/.test(t) ? ' 1턴' : ''}`])
+    },
+    {
+      re: /자신의\s*「(?:공격기|기술)\s*[:：]\s*([^」]+)」\s*(?:이|가)\s*명중한\s*상대를\s*(드물게|저확률로|중확률로|고확률로)\s*「([^」]+)」\s*상태로\s*만든다/,
+      fix: (L, q) => {
+        const st = q[3].replace(/\s/g, '');
+        const sec = `추가효과 부여 ${PROB_SEC[q[2]]} ${st} 타입:${q[1].trim()}`;
+        const i = L.findIndex(l => new RegExp('상태 ' + st + '(?:\\s|$)').test(l));
+        return i >= 0 ? [...L.slice(0, i), sec, ...L.slice(i + 1)] : [sec, ...L];
+      }
+    },
+    {
+      re: /「([^」]+)」((?:\s*「[^」]+」)*)\s*(?:이|가)\s*명중한\s*(?:상대|대상)의\s*데이터를\s*해석/,
+      fix: (L, q) => {
+        const i = L.findIndex(l => lineHead(l) === '해석');
+        if (i < 0 || L.some(l => /^조건 명중/.test(l))) return L;
+        return [...L.slice(0, i), `조건 명중 기술:${[q[1].replace(/\s/g, ''), ...qNames(q[2])].join(',')}`, ...L.slice(i)];
+      }
+    },
+    {
+      re: /「([^」]+)」\s*(?:이|가)\s*명중했을\s*때/,
+      fix: (L, q) =>
+        L.some(l => /^조건 명중/.test(l)) || !L.some(l => /^(?:탈진회복|철거|소지품파괴)/.test(lineHead(l)))
+          ? L
+          : [`조건 명중 기술:${q[1].replace(/\s/g, '')}`, ...L]
+    },
+    { re: /강화\)?\s*를\s*무시|강화를\s*무시/, fix: (L, q, t) => L.map(l => (lineHead(l) === '강화무시' ? boostWords(l, t) : l)) },
+    { re: /『[^』]+』/, fix: (L, q, t) => L.map(l => roleWords(l, t)) }
+  ];
+  const MV_KIND_W = { 필중기: ' 필중기', 전체기: ' 전체기', 단일기: ' 단일', 물리기: ' 물리', 특수기: ' 특수', 접촉기: ' 태그:접촉', 공격기: '' };
+  /* 강화무시 줄: 「X」가(이) … 상승을 무시 → 기술:X · 자신의 「필중기」가 → 필중기 · 「소리」 기술을 내보낼 때 → 태그:소리 · 「특방」만 말하면 특방 */
+  function boostWords(l, t) {
+    let out = l;
+    if (!/\s(?:기술|태그|타입):|\s필중기/.test(out)) {
+      const mv = t.match(/(?:^|[\/\s】])「([^」:：]+)」\s*(?:이|가)\s*(?:「[^」]+」\s*의\s*|상대의\s*)*「(?:방어|특방|회피|방\/특방)/);
+      const sk = t.match(/「([^」:：]+)」\s*기술을\s*내보낼\s*때/);
+      const kind = mv && MV_KIND_W[mv[1].replace(/\s/g, '')];
+      if (kind) out += kind;
+      else if (mv && !isTy(mv[1]) && !STATS_W.includes(mv[1])) out += ' 기술:' + mv[1].replace(/\s/g, '');
+      else if (sk) out += (isTy(sk[1]) ? ' 타입:' : ' 태그:') + sk[1].trim();
+    }
+    if (/「\s*특방\s*」/.test(t) && !/「\s*방어\s*」|방\/특방|방어\(특방\)/.test(t)) out = out.replace(/ 방어(?=\s|$)/, ' 특방');
+    return out;
+  }
+  /* 상대의 역할: 『X』의 · 『X』에게 · 『X』인 상대 → 역할:X (위력 · 완화 · 강화무시 · 회피 줄) · 『X』에 임명되어 있을 때 → 자신역할:X */
+  function roleWords(l, t) {
+    const hd = lineHead(l);
+    if (!['위력', '완화', '강화무시', '회피'].includes(hd)) return l;
+    const roles = ROLE_W().join('|');
+    let out = l;
+    const foe = t.match(new RegExp('『\\s*(' + roles + ')\\s*』\\s*(?:의\\s*(?!포텐셜)|에게|인\\s*(?:상대|포켓몬)|(?:이|가)\\s*내보내는)'));
+    if (foe && !/\s역할:/.test(out)) out += ' 역할:' + foe[1];
+    const me = t.match(new RegExp('『\\s*(' + roles + ')\\s*』\\s*에\\s*임명되어\\s*있을\\s*때'));
+    if (me && !/자신역할:/.test(out)) out += ' 자신역할:' + me[1];
+    return out;
+  }
+  function lineFix(text, r) {
+    try {
+      const t = String(text || '').replace(/<br\s*\/?>/gi, '\n');
+      let L = ((r && r.lines) || []).slice();
+      for (const f of LINE_FIX) {
+        const q = t.match(f.re);
+        if (q) L = f.fix(L, q, t);
+      }
+      return Object.assign({}, r || {}, { lines: L });
+    } catch (e) {
+      return r;
+    }
+  }
   function wholeFix(text, r) {
     const t = String(text || '').replace(/<br\s*\/?>/gi, '\n');
     for (const f of WHOLE_FIX) {
