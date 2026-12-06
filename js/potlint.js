@@ -2940,11 +2940,22 @@ window.MKM_POTLINT = (() => {
         timing =
           '웹툴 계기 — 필드 포켓몬의 타입 · 소지품 · 특성이 그렇게 바뀌면 저절로 묻는다(【자동】이면 바로). 「상대1체」 = 바뀐 그 포켓몬 (처음 나올 때부터 그런 것은 계기 아님)';
     } catch (e) {}
+    bounceSkip(all, lines);
     {
       const fu = fixUp(all, lines);
       if (fu && !lines.length) return { lines, why: why.length ? why : [all], timing: fu };
     }
     return { lines, why, timing: tagNotes(all, timing) };
+  }
+  /* 12-06 망령 「매직미러 ② 좀 어떻게」: 「… 다음 기술은 반사하지 않는다: 「가드스왑」, 「하트스왑」 …」 → 반사 줄 끝에 제외:가드스왑,하트스왑,…
+    (이미 반사된 기술 · 「반무적」일 때 받은 기술은 웹툴이 늘 반사하지 않으므로 줄을 따로 안 낸다) */
+  const BOUNCE_SKIP_RE = /반사하지\s*않는다\s*[:：]?\s*((?:「[^」]+」[\s,，、·]*)+)/;
+  function bounceSkip(all, lines) {
+    const q = String(all).match(BOUNCE_SKIP_RE);
+    if (!q) return;
+    const names = [...q[1].matchAll(/「([^」]+)」/g)].map(x => x[1].replace(/\s/g, '')).filter(Boolean);
+    const i = lines.findIndex(l => /^반사(\s|$)/.test(l) && !/제외[:：]/.test(l));
+    if (names.length && i >= 0) lines[i] += ' 제외:' + names.join(',');
   }
   /* 12-05 망령 「제작기 쪽에도 넣어 놓자 — 헷갈리니까」: 웹툴이 따로 맡는 태그 · 계기를 「언제」 칸에 덧붙인다 (구문 줄 없음) */
   const TAG_NOTES = [

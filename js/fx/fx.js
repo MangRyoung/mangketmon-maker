@@ -429,7 +429,7 @@ window.OM_FX = (() => {
         const f2 = [e.types && e.types.length ? tyK(e.types) : '', e.tg && e.tg.length ? '「' + e.tg.join('」「') + '」' : '']
           .filter(Boolean)
           .join(' ');
-        return `${f2 ? f2 + ' ' : ''}${e.cat === '변화' || (!e.cat && !f2) ? '변화기를' : e.cat === '공격' ? '공격을' : e.cat ? e.cat + '기를' : '기술을'} 반사한다`;
+        return `${f2 ? f2 + ' ' : ''}${e.cat === '변화' || (!e.cat && !f2) ? '변화기를' : e.cat === '공격' ? '공격을' : e.cat ? e.cat + '기를' : '기술을'} 반사한다${(e.x || []).length ? ` (「${e.x.slice(0, 3).join('」「')}」${e.x.length > 3 ? ` 외 ${e.x.length - 3}` : ''} 제외)` : ''}`;
       }
       case 'keepdef':
         return (
@@ -8654,7 +8654,16 @@ window.OM_FX = (() => {
                   : ty.length || tg.length
                     ? ''
                     : '변화';
-        return { k: 'sp', sp: 'bounce', cat, types: ty, tg };
+        /* 12-06 망령 「매직미러 ② 좀 어떻게」: 제외:가드스왑,하트스왑,… = 그 기술은 반사하지 않는다 (이미 반사된 기술 · 반무적일 때 받은 기술은 웹툴이 늘 뺀다) */
+        const xw = words.find(w => /^제외[:：]/.test(w));
+        const x = xw
+          ? xw
+              .replace(/^제외[:：]/, '')
+              .split(/[,·]/)
+              .map(n => n.replace(/[「」\s]/g, ''))
+              .filter(Boolean)
+          : [];
+        return Object.assign({ k: 'sp', sp: 'bounce', cat, types: ty, tg }, x.length ? { x } : {});
       }
       /* 11-06 망령 「『HP : 1/2 이하』일 때 『우드혼』을 내보낼 때 【수세】가 적용된다」: 공격을 지시받아도 그 기술이면 자신의 【수세】 효과가 켜진 채.
       수세유지 [기술:우드혼,…] [타입:풀] [물리|특수] [HP≤1/2] — 기술 · 타입 · 분류를 안 쓰면 모든 공격 기술 */
@@ -9585,7 +9594,12 @@ window.OM_FX = (() => {
                 secimm: () => '추가효과면역' + T + G + condStr(op) + pmS(op),
                 redirect: () => '끌어오기' + T + G + (op.cat ? ' ' + (op.cat === '변화' ? '변화기' : op.cat) : ''),
                 noredirect: () => '끌어오기무시' + T + G + (op.cat ? ' ' + (op.cat === '변화' ? '변화기' : op.cat) : ''),
-                bounce: () => '반사' + (op.cat === '변화' || (!op.cat && !T && !G) ? ' 변화기' : op.cat ? ' ' + op.cat : '') + T + G,
+                bounce: () =>
+                  '반사' +
+                  (op.cat === '변화' || (!op.cat && !T && !G) ? ' 변화기' : op.cat ? ' ' + op.cat : '') +
+                  T +
+                  G +
+                  ((op.x || []).length ? ' 제외:' + op.x.join(',') : ''),
                 keepdef: () =>
                   '수세유지' +
                   ((op.mv || []).length ? ' 기술:' + op.mv.join(',') : '') +
