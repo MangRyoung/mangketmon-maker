@@ -208,6 +208,7 @@ window.OM_FX = (() => {
     'SaltCure',
     'Nightmare',
     'Yawn',
+    'Fear',
     'DeathCount',
     'LockOn',
     'Telekinesis'
@@ -225,6 +226,8 @@ window.OM_FX = (() => {
     'DarknessOfTheEnd'
   ];
   const ABN = ['Poison', 'Toxic', 'Burn', 'Paralysis', 'Freeze', 'Sleep'];
+  /* 「신비의부적」이 상태 이상 말고도 막는 상태. 12-06 망령 「공포」: 「신비의부적」「대타출동」 지속 중이면 실패 (대타출동은 NEG 에 넣어 막는다) */
+  const SAFEGUARD_ST = ['Confusion', 'Fear'];
   /* 11-06 망령: 「독」을 조건·치유·면역으로 쓰면 「맹독」도 포함 (「맹독」 지정은 맹독만) */
   const hasSt = (m, k) => {
     const s = (m && m.states) || {};
@@ -4406,7 +4409,7 @@ window.OM_FX = (() => {
       }
       if (m.states.Comatose && ABN.includes(en)) return `${m.name} 「몽유」라 「${stKo(en)}」이 되지 않음`;
       const fromOther = !self || self.id !== m.id;
-      if (fromOther && sideObj(m, '신비의부적') && (ABN.includes(en) || en === 'Confusion'))
+      if (fromOther && sideObj(m, '신비의부적') && (ABN.includes(en) || SAFEGUARD_ST.includes(en)))
         return `${m.name} 「신비의부적」이 「${stKo(en)}」을(를) 막았다`;
       if (fromOther && m.states.Substitute && NEG.includes(en)) return `${m.name} 「대타출동」이 「${stKo(en)}」을(를) 막았다`;
       if (ABN.includes(en) && ABN.some(k => m.states[k])) return `${m.name} 이미 상태 이상이라 「${stKo(en)}」이 되지 않음`;
