@@ -512,6 +512,20 @@ window.OM_FX = (() => {
     if (/^(?:아군전체|아군전원|PT전원)/.test(w)) return 'ally';
     return uq ? 'ally' : 'allyx';
   }
+  /* 회복할 것 고르기 (【보급】 회복 …): op.one 이면 ks 중 하나 — 여럿이면 ctx.choose 로 고르고, 못 고르면 첫째. 아니면 전부 */
+  async function restPick(m, ks, op, ctx) {
+    if (!op.one) return ks;
+    if (ks.length < 2 || !(ctx && ctx.choose)) return [ks[0]];
+    let r = null;
+    try {
+      r = await ctx.choose(
+        ks.map(k => `${m.name} 『${String(k).replace(/[『』]/g, '')}』`),
+        false
+      );
+    } catch (e) {}
+    const i = Array.isArray(r) ? +r[0] : -1;
+    return [ks[i >= 0 && i < ks.length ? i : 0]];
+  }
   /* 11-23 망령 「특성의 확률 / 배율을 변경하는 포텐셜」: 특성 레디메이드 · 시트 구문의 숫자를 그 포켓몬의 포텐셜 글(「「특성 : X」의 배율을 강화(1.33배→1.5배)」 · 「…확률이 증가(3할→5할)」)대로 바꿔 돌려준다. 「상성 : 2~8배」 조건이 붙은 것은 웹툴이 따로 본다 */
   function traitTune(m, name, res) {
     try {
@@ -3258,20 +3272,7 @@ window.OM_FX = (() => {
               out.push(`${m.name} (쓴 【보급】 없음)`);
               continue;
             }
-            let pickK = ks;
-            if (op.one && ks.length > 1) {
-              let r = null;
-              if (ctx && ctx.choose) {
-                try {
-                  r = await ctx.choose(
-                    ks.map(k => `${m.name} 『${String(k).replace(/[『』]/g, '')}』`),
-                    false
-                  );
-                } catch (e) {}
-              }
-              const i = Array.isArray(r) ? +r[0] : -1;
-              pickK = [ks[i >= 0 && i < ks.length ? i : 0]];
-            } else if (op.one) pickK = [ks[0]];
+            const pickK = await restPick(m, ks, op, ctx);
             for (const k of pickK) delete S0[k];
             m.potTurn = Object.assign({}, pt);
             if (Object.keys(S0).length) m.potTurn._sup = S0;
@@ -7183,6 +7184,17 @@ window.OM_FX = (() => {
     }
     return null;
   }
+  /* 회복 구문(보급회복 …) → op: 대상 낱말 (없으면 자신) · 「하나」 = 쓴 것 중 하나만 */
+  function restOp(k, words) {
+    let one = 0;
+    for (let i = words.length - 1; i >= 0; i--)
+      if (/^(하나|1개|한개)$/.test(words[i])) {
+        one = 1;
+        words.splice(i, 1);
+      }
+    const t = tgtOf(words);
+    return Object.assign({ k }, t && t !== 'self' ? { tgt: t } : {}, one ? { one: 1 } : {});
+  }
   const SCOPE_KO = { def: '방어', eva: '회피', atk: '공격', acc: '명중' };
   function scopeKo(s) {
     return s === 'both' || !s
@@ -8407,20 +8419,14 @@ window.OM_FX = (() => {
         const t = tgtOf(words);
         return Object.assign({ k: 'reveal' }, t && t !== 'self' ? { tgt: t } : {}, has('상대해석') ? { asDex: 1 } : {});
       } /* 12-05: 대상 낱말 (없으면 자신) · 「상대해석」 = 「상대는 자신의 데이터를 해석한다」 꼴 */
+      /* 11-21 망령 「소지품 해석」: 데이터 해석과 따로 — 상대의 소지품만 보이게 */
       case '소지품해석': {
         const t = tgtOf(words);
         return Object.assign({ k: 'itemdex' }, t && t !== 'enemy1' ? { tgt: t } : {});
       }
-      case '보급회복': {
-        let one = 0;
-        for (let i = words.length - 1; i >= 0; i--)
-          if (/^(하나|1개|한개)$/.test(words[i])) {
-            one = 1;
-            words.splice(i, 1);
-          }
-        const t = tgtOf(words);
-        return Object.assign({ k: 'suprest' }, t && t !== 'self' ? { tgt: t } : {}, one ? { one: 1 } : {});
-      } /* 11-22 망령 「【보급】 횟수를 회복시키는 포텐셜 자동화」: 대상의 【보급】(이번 등장에 쓴 표시)을 지운다 · 하나 = 쓴 【보급】 포텐셜 중 하나만 (여럿이면 고른다) */ /* 11-21 망령 「소지품 해석」: 데이터 해석과 따로 — 상대의 소지품만 보이게 */
+      /* 11-22 망령 「【보급】 횟수를 회복시키는 포텐셜 자동화」: 대상의 【보급】(이번 등장에 쓴 표시)을 지운다 · 하나 = 쓴 【보급】 포텐셜 중 하나만 (여럿이면 고른다) */
+      case '보급회복':
+        return restOp('suprest', words);
       case '레이드': {
         const m = words.join(' ').match(/구간[:：]?(\d+)/);
         return { k: 'raid', on: 1, x: m ? +m[1] : '', cond: 'cap', floor: 1, cure: 1, cstat: 1, rup: 1, rmod: 0 };
