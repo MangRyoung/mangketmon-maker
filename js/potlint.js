@@ -880,6 +880,22 @@ window.MKM_POTLINT = (() => {
     /(?:「HP\s*:\s*(\d+\s*\/\s*\d+)\s*이하」\s*일\s*때\s*,?\s*)?((?:「[^」]+」\s*(?:[,·]|과|와)?\s*)+)(?:기술)?\s*(?:을|를)?\s*(?:내보낼|사용할|쓸)\s*때(?:에도|도)?\s*,?\s*【수세】\s*(?:가|이|를|도)?\s*(?:적용|발동|유지|된|되)/; /* 11-06 수세유지 — 오레마스 battle_ui KEEPDEF_RE 와 같은 꼴 */
   /* 11-14 망령 「지령의 효과 변경은 구문 추천기로 연동해서 여러 가지 효과 변경을 할 수 있게」: 「… 『지령』의 효과를 【X】로 변경한다 / 변경할 수 있다」 → X 를 추천기로 풀어 그 줄을 시트 구문으로.
     오레마스는 이 포텐셜의 구문(없으면 X 를 그 자리에서 추천기로 푼 것)을 「바뀐 효과」로 지령을 받은 포켓몬에게 건다 — 「자신」 = 지령을 받은 포켓몬. 지령은 그 턴의 효과라 「추가효과 · 위력 · 완화 · 회피 · 우선도」 줄은 이번턴 */
+  /* 12-06 망령 「①【등장】/필드 전체에 《절계/마녀사냥의 재판소》를 전개한다 · ③①의 효과가 발동했을 때 …」: 《이름》(을|를) 전개 → 이계 이름 [N턴].
+    그 줄 번호를 가리키는 「①의 효과가 발동했을 때」 줄은 맨 앞에 조건 전개됨 (같은 이계가 이미 펴져 있어 ① 이 불발하면 뒤 줄도 멈춤) */
+  const STAGE_DEPLOY_RE = /《([^》]+)》\s*(?:을|를)\s*(?:\d+\s*턴\s*(?:동안|간)\s*)?전개/;
+  const STAGE_AFTER_RE = /^[①-⑨]?\s*([①-⑨])\s*의\s*효과가\s*발동(?:했을|할|한)\s*(?:때|경우|직후)/;
+  function stageLines(c0, c, seen) {
+    const out = [];
+    const after = c0.match(STAGE_AFTER_RE);
+    if (after && seen.has(after[1])) out.push('조건 전개됨');
+    const dep = c.match(STAGE_DEPLOY_RE);
+    if (dep) {
+      seen.add((c0.match(/^[①-⑨]/) || [''])[0]);
+      const tn = (c.match(/(\d+)\s*턴/) || [])[1];
+      out.push('이계 ' + dep[1].trim() + (tn ? ' ' + tn + '턴' : ''));
+    }
+    return out;
+  }
   const CMD_CHG_RE = /『지령』(?:\s*『성언』)?의\s*효과를\s*【\s*([\s\S]+?)\s*】\s*로\s*변경/;
   let CHGCTX = 0;
   function cmdChgOf(text) {
@@ -1351,6 +1367,7 @@ window.MKM_POTLINT = (() => {
     const lines = [],
       why = [];
     let DEFER = null;
+    const STG = new Set();
     const F = window.OM_FX;
     const all = String(text || '').replace(/위력을\s*배화\s*(한다|하고|시킨다)/g, '위력을 강화(2배)$1'); /* 11-26 「배화」 = 2배 */
     if (!CHGCTX) {
@@ -1398,7 +1415,7 @@ window.MKM_POTLINT = (() => {
       };
       const tgW = t => (t ? ' ' + t : '');
       const hW = t => (hold && t && t !== '자신' ? ' 있는한' : '');
-      const L = [];
+      const L = stageLines(c0, c, STG);
       let m;
       /* 11-27 망령 「타입 동조 · 조건부 동조 · 동조의 확정 발동」: 표(SYNC_EXT) 한 줄 = 한 꼴. 글 앞 「날씨 · 필드 · HP」 조건은 줄 끝 조건 낱말로(맞을 때만 동조) */
       {

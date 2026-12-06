@@ -1597,6 +1597,8 @@ window.OM_FX = (() => {
     const self = ctx.self;
     const name = ctx.name || '효과';
     let stop = false;
+    /* 12-06: 이 효과의 이계 줄이 불발했는가 — 「조건 전개됨」(①이 발동했을 때) 줄이 본다 */
+    let stageMiss = false;
     const BKN = {};
     /* 11-17: 같은 효과 안 같은 종류 줄 차례 (아래 boost) */ const STK = stackOf(
       self,
@@ -1912,6 +1914,12 @@ window.OM_FX = (() => {
             }
             if (!brOk(op.br, self, opp)) {
               L.push(`「${name}」 종족치 랭크 조건(${(op.br || []).map(r => r.raw).join(' ')})이 맞지 않아 발동하지 않았다`);
+              stop = true;
+            }
+            break;
+          } else if (op.c === 'staged') {
+            if (stageMiss) {
+              L.push(`「${name}」 이계 전개가 불발해 뒤 효과가 발동하지 않았다`);
               stop = true;
             }
             break;
@@ -3423,6 +3431,11 @@ window.OM_FX = (() => {
           break;
         }
         case 'stage': {
+          if (stageUp(op.name)) {
+            stageMiss = true;
+            L.push(`「${name}」 《${stageName(op.name)}》 — 이미 전개되어 있어 불발`);
+            break;
+          }
           if (ctx.stageOpen) {
             const r = await ctx.stageOpen(self, op.name, +op.turns || 0, name);
             if (r) L.push(r);
@@ -5177,10 +5190,7 @@ window.OM_FX = (() => {
       return true;
     }
     if ((m = w.match(/^이계[:：](.+)$/))) {
-      op.iw = m[1]
-        .replace(/[《》]/g, '')
-        .replace(/^이계\//, '')
-        .trim();
+      op.iw = stageName(m[1]);
       return true;
     }
     /* 11-23 17:16 망령 「필드에 「무덤」 지역일 때 발동시키고 싶다」: 지역:무덤 = 전개 중인 필드 · 스타디움 · 이계의 「지역」 칸 (쉼표 · / · 가운뎃점으로 여럿 적었으면 그중 하나) */ if (
@@ -5882,6 +5892,20 @@ window.OM_FX = (() => {
     const s = fieldNow().stage;
     return s && s.name ? s : null;
   }
+  /* 12-06 망령 「《절계/마녀사냥의 재판소》」: 이계 · 필드 · 스타디움 이름 앞의 「무엇/」 머리말(이계/ · 필드/ · 스타디움/ · 절계/ …)은 떼고 이름만 —
+    구문 · 조건 · 웹툴 전개(stage_ui deployByName · battle_ui stageOpen)가 이 하나로 읽는다 */
+  function stageName(s) {
+    return String(s || '')
+      .replace(/[《》「」『』]/g, '')
+      .trim()
+      .replace(/^[^\s/]{1,6}\s*\/\s*/, '');
+  }
+  /* 12-06 망령 「같은 이계면 불발」: 같은 이름의 이계 · 필드 · 스타디움이 이미 전개되어 있는가 (날씨 · 필드 · 룸의 11-05 규칙과 같음) */
+  function stageUp(name) {
+    const s = stageNow();
+    const q = x => stageName(x).replace(/\s/g, '');
+    return !!(s && q(name) && q(s.name) === q(name));
+  }
   function dexList() {
     return (((window.OM_APP || {}).ST || {}).state || {}).dex || {};
   }
@@ -5936,10 +5960,8 @@ window.OM_FX = (() => {
     if (e.it && e.it.length && !e.it.some(n => holds(own, n) || (itemNames(own).some(x => x.includes(n)) && !itemsDead(own)))) return false;
     if (e.iw) {
       const s = stageNow();
-      const ns = String((s && s.name) || '')
-          .replace(/[\s《》]/g, '')
-          .replace(/^이계\//, ''),
-        nw = String(e.iw).replace(/\s/g, '');
+      const ns = stageName(s && s.name).replace(/\s/g, ''),
+        nw = stageName(e.iw).replace(/\s/g, '');
       if (!s || !ns || !(ns.includes(nw) || nw.includes(ns))) return false;
     }
     if (e.feg && e.feg.e && e.feg.e.length) {
@@ -8348,6 +8370,8 @@ window.OM_FX = (() => {
         }
         const w = words.join('');
         if (/아군빈사/.test(w)) return { k: 'cond', c: 'ally_fainted' };
+        /* 12-06 「①의 효과가 발동했을 때」: 조건 전개됨 = 이 효과의 이계 줄이 불발하지 않았을 때만 뒤 줄 */
+        if (w === '전개됨') return { k: 'cond', c: 'staged' };
         /* 11-09 망령 「일반 포텐셜 구문에도 넣어서 자동화 범위 늘리자」: 조건 설치기:끈적끈적네트 (자진 · 땅 위 전용 설치기면 땅 위일 때만) · 조건 적진설치기:X · 조건 타입:벌레 (자신의 타입) · 조건 소모:나무열매 (방금 쓴 소지품 — 웹툴 「소지품 소모」 계기가 알려 준다) */
         {
           const hz = w.match(/^(적진)?설치기[:：](.+)$/);
@@ -8419,15 +8443,7 @@ window.OM_FX = (() => {
         }
         {
           const iw = w.match(/^이계[:：](.+)$/);
-          if (iw)
-            return {
-              k: 'cond',
-              c: 'stage',
-              v: iw[1]
-                .replace(/[《》]/g, '')
-                .replace(/^이계\//, '')
-                .trim()
-            };
+          if (iw) return { k: 'cond', c: 'stage', v: stageName(iw[1]) };
         }
         {
           const wx = w.match(/^날씨[:：](.+)$/);
@@ -8744,11 +8760,7 @@ window.OM_FX = (() => {
       case '필드전개':
       case '스타디움': {
         const tl = turns();
-        const nm = words
-          .join(' ')
-          .replace(/[《》「」]/g, '')
-          .replace(/^(이계|필드|스타디움)\//, '')
-          .trim();
+        const nm = stageName(words.join(' '));
         if (!nm) return { k: '?', raw: line, why: '전개할 이름' };
         return { k: 'stage', name: nm, turns: tl != null ? tl : 0 };
       }
@@ -9420,15 +9432,17 @@ window.OM_FX = (() => {
                                   : '알그룹:' + (op.eggs || []).join(','))
                             : op.c === 'used_item'
                               ? '소모:' + (op.v || []).join(',')
-                              : op.c === 'stage'
-                                ? '이계:' + op.v
-                                : op.c === 'weather'
-                                  ? '날씨:' + (op.v || []).join(',')
-                                  : op.c === 'base'
-                                    ? (op.br || []).map(r => r.raw).join(' ')
-                                    : op.c === 'toks'
-                                      ? condStr(op).trim()
-                                      : 'HP≤' + op.frac)
+                              : op.c === 'staged'
+                                ? '전개됨'
+                                : op.c === 'stage'
+                                  ? '이계:' + op.v
+                                  : op.c === 'weather'
+                                    ? '날씨:' + (op.v || []).join(',')
+                                    : op.c === 'base'
+                                      ? (op.br || []).map(r => r.raw).join(' ')
+                                      : op.c === 'toks'
+                                        ? condStr(op).trim()
+                                        : 'HP≤' + op.frac)
           );
           break;
         case 'stcount':
@@ -9682,6 +9696,8 @@ window.OM_FX = (() => {
     FRAC,
     hoReads,
     preCondKnown,
+    stageName,
+    stageUp,
     dexPierce,
     canState,
     fracUp,

@@ -35,7 +35,7 @@ window.OM_FX_UI = (() => {
 조건부 배율: 배율 공격×1.5 상태:이상 · 배율 특방×1.33 날씨:밤 · 배율 특공×1.5 아군특성:플러스 (조건이 맞을 때만 곱한다 — 상태:이상 = 상태 이상 아무거나 · 아군타입:X · 아군특성:X = 자신을 뺀 필드 위 아군)
 성별 · 타입 비교 (조건 토큰): 성별:♀ (자신) · 상대성별:♂ (수컷 · 암컷 · 무성) · 같은타입 · 다른타입 (자신과 상대의 타입이 하나라도 같은지)
 추가효과 ×2 | =5할 | 반드시 | 부여 10할 벌레침략 | 바꾸기 10할 회복봉인 [타입:X] [태그:Y] [조건 · 기술머신] [이번턴]  (자신의 기술 추가 효과)        추가효과면역 [조건 · 위력≤40 · 상대랭크:특공≤-1]  (받는 쪽 — 추가 효과를 받지 않는다)        HP=1
-에리어이동 [자신|아군1체|대상] (자리 고르는 창)        폼체인지 [대상] [폼 이름]        이계 이름 [N턴] (그 포켓몬 · 트레이너의 「필드 전개」 칸에서 이름으로 찾아 편다)        조건 이계:이름 · 조건 날씨:밤        끌어오기 · 회피 · 반사 … 줄 끝 「이번턴」 = 이번 턴만        끌어오기무시 [타입:X] [물리|특수|변화기]  (끌어오기 · 「날따름」에 끌려가지 않는다)
+에리어이동 [자신|아군1체|대상] (자리 고르는 창)        폼체인지 [대상] [폼 이름]        이계 이름 [N턴] (그 포켓몬 · 트레이너의 「필드 전개」 칸에서 이름으로 찾아 편다 · 「절계/」 같은 머리말은 떼고 찾음 · 같은 이름이 펴져 있으면 불발)        조건 전개됨 (이 효과의 이계 줄이 불발하지 않았을 때만 뒤 줄 — 「①의 효과가 발동했을 때」)        조건 이계:이름 · 조건 날씨:밤        끌어오기 · 회피 · 반사 … 줄 끝 「이번턴」 = 이번 턴만        끌어오기무시 [타입:X] [물리|특수|변화기]  (끌어오기 · 「날따름」에 끌려가지 않는다)
 우선도 조건 (공통 조건 자리에): 우선도+ · 우선도- · 상대우선도+ · 아군우선도- · 우선도+2이상 · 상대우선도-7 · 우선도-3이하  (아군/상대 = 기술을 쓰는 쪽이 이 효과 주인의 아군인지 상대인지 · 숫자만 쓰면 딱 그 우선도)
 지속 줄 앞 확률(저확률: 완화 ×0.75 … · 30% 강화무시 …)은 걸 때가 아니라 판정할 때마다 굴린다 (위력 · 완화 · 회피 · 강화무시 · 우선도 · 비례무시 — 「이번턴」 줄은 걸 때 한 번)
 면역 [대상] 잠듦,마비 · 면역 이상 [공통 조건 · HP가득 · 상태:X]        감소무시 [대상] [공격] [N턴]  (내 능력이 깎이지 않음)        강화무시 [공격시|받음|양방향] [방어 회피 공격 명중|양쪽] [감소|모두] [랭크|배율]  (상대 능력 변화를 계산에서 뺌 · 상승·감소 = 랭크 ±N · 강화·저하 = 배율 ×)        하늘위 [대상] [N턴]
@@ -116,7 +116,8 @@ window.OM_FX_UI = (() => {
         ['terrain', '필드 · 룸'],
         ['etc', '필드의 상태'],
         ['object', '설치기 · 벽'],
-        ['clearobj', '철거']
+        ['clearobj', '철거'],
+        ['stage', '이계 · 스타디움 전개']
       ]
     ],
     [
@@ -217,6 +218,7 @@ window.OM_FX_UI = (() => {
     etc: '중력 · 물놀이 같은 필드의 상태',
     object: '벽 · 설치기를 깐다',
     clearobj: '설치기 · 벽을 걷어낸다',
+    stage: '시트 「필드 전개」 칸의 이계 · 필드 · 스타디움을 이름으로 편다 (같은 이름이 이미 펴져 있으면 불발)',
     prio: '기술의 우선도를 바꾼다',
     pursuit: '따라가때리기 · 추격 무시',
     freesw: '교대 제한을 받지 않고 반드시 교대',
@@ -301,6 +303,10 @@ window.OM_FX_UI = (() => {
     return Object.keys(st).map(k => [k, st[k].ko]);
   };
   const stSel = (id, v) => sel(id, stOpts(), v || 'Burn');
+  /* 12-06 망령 「자동화 구문에 필드 전개는 왜 없어?」: 구문 「이계 이름 [N턴]」 — 이름은 시트 「필드 전개」 칸 이름 (머리말 「절계/」 같은 건 붙여도 떼고 찾는다) */
+  function stageForm() {
+    return `<div class="row"><label>이름 <input type="text" data-g="sname" placeholder="마녀사냥의 재판소"></label> <label>턴 <input type="number" class="n xs" data-g="turns" value="0"> (0 = 필드 칸에 적힌 턴)</label></div><div class="small dim">그 포켓몬 · 트레이너의 「필드 전개」 칸에서 이름으로 찾아 편다 (칸에 없으면 이름만 있는 이계). 같은 이름이 이미 펴져 있으면 불발 — 「①의 효과가 발동했을 때」 줄은 「자동 조건 → 이 효과의 이계 전개가 불발하지 않았을 때」를 그 줄 앞에</div>`;
+  }
   function genForm(kind) {
     const K = FX();
     const ko = K.STAT_KO;
@@ -734,6 +740,8 @@ window.OM_FX_UI = (() => {
         )} 대상 ${tgSel('g_tgt')}</div>`;
       case 'resetst':
         return `<div class="row">대상 ${tgSel('g_tgt')} <label><input type="checkbox" data-g="all"> 부정 상태 전부 (끄면 상태 이상만)</label></div>`;
+      case 'stage':
+        return stageForm();
       case 'clearobj':
         return `<div class="row">${sel(
           'g_cs',
@@ -764,7 +772,8 @@ window.OM_FX_UI = (() => {
             ['on_hit', '자신의 기술이 명중했을 때'],
             ['tyx', '타입 · 알그룹 · 소지품이 맞을 때'],
             ['haz', '설치기가 깔려 있을 때'],
-            ['used', '이 소지품을 다 썼을 때']
+            ['used', '이 소지품을 다 썼을 때'],
+            ['staged', '이 효과의 이계 전개가 불발하지 않았을 때 (「①의 효과가 발동했을 때」)']
           ],
           'ally_fainted'
         )} <label>비율 <input type="text" class="n xs" data-g="frac" value="1/2"></label> <label>상태 ${stSel('g_cst', 'FollowMe')}</label></div><div class="row"><label>명중: 기술 이름 <input type="text" data-g="hmv" placeholder="돌던지기 (비우면 아무 기술)"></label> <label>상대 타입 <input type="text" data-g="hft" placeholder="물 (쉼표)"></label></div><div class="row"><label>누구 ${sel(
@@ -1205,6 +1214,10 @@ window.OM_FX_UI = (() => {
         return '초기화' + { rank: ' 랭크', mult: ' 배율', all: '' }[s('g_rw')] + tg(s('g_tgt'));
       case 'resetst':
         return '상태초기화' + tg(s('g_tgt')) + (g('all') ? ' 전부' : '');
+      case 'stage': {
+        const nm = String(g('sname') || '').trim();
+        return nm ? '이계 ' + nm + (+g('turns') > 0 ? ' ' + +g('turns') + '턴' : '') : '';
+      }
       case 'clearobj':
         return '철거' + { self: '', enemy: ' 상대', both: ' 양쪽' }[s('g_cs')] + { hazard: '', wall: ' 장벽', all: ' 전부' }[s('g_cw')];
       case 'freesw':
@@ -1230,7 +1243,9 @@ window.OM_FX_UI = (() => {
                     ? String(g('cuse') || '').trim()
                       ? '조건 소모:' + String(g('cuse')).trim().replace(/\s+/g, '')
                       : ''
-                    : '조건 아군빈사';
+                    : s('g_c') === 'staged'
+                      ? '조건 전개됨'
+                      : '조건 아군빈사';
       case 'rrand': {
         const rk = s('g_rk');
         const v = +g('v');
