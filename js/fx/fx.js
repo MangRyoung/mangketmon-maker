@@ -541,12 +541,19 @@ window.OM_FX = (() => {
     const i = Array.isArray(r) ? +r[0] : -1;
     return [ks[i >= 0 && i < ks.length ? i : 0]];
   }
+  /* 12-06 망령 「머리 꼬리표만 읽게 하는 게 맞지」: 사용 제한 꼬리표(【보급】 · 【탈진】 · 【소진】)는 효과 글 머리(「…/」 바로 앞 꼬리표 무리 — ① ② 마다)에 있을 때만 그 효과의 제한이다.
+    본문의 「【탈진】 하나를 회복」(『아틀라스원 제복』) · 「【보급】 … 회복」(『마술협회 제복』)은 제한이 아니다. 웹툴 battle_ui 도 이 하나로 읽는다 (useTag) */
+  const HEAD_TAG_RE = {};
+  function headTag(eff, ...names) {
+    const k = names.join('|');
+    const re = HEAD_TAG_RE[k] || (HEAD_TAG_RE[k] = new RegExp(`【\\s*(?:${k})\\s*】(?=(?:\\s*【(?:[^【】]|【[^【】]*】)*】)*\\s*\\/)`));
+    return re.test(String(eff || ''));
+  }
   /* 12-06 망령 『아틀라스원 제복』 「【탈진】 하나를 회복」: 지금 【탈진】으로 못 쓰는 포텐셜 이름들 — 웹툴 limOf 와 같은 셈(쓴 턴 potTurn[이름] 부터 다음 턴 끝까지) */
-  const TAL_RE = /【\s*탈진\s*】/;
   function talLocked(m, T) {
     const pt = (m && m.potTurn) || {};
     return [...(m.pots || []), m.excl, ...(m.exclX || [])]
-      .filter(p => p && p.name && TAL_RE.test(String(p.eff || '')) && pt[p.name] != null && T - +pt[p.name] <= 1)
+      .filter(p => p && p.name && headTag(p.eff, '탈진') && pt[p.name] != null && T - +pt[p.name] <= 1)
       .map(p => p.name);
   }
   /* 11-23 망령 「특성의 확률 / 배율을 변경하는 포텐셜」: 특성 레디메이드 · 시트 구문의 숫자를 그 포켓몬의 포텐셜 글(「「특성 : X」의 배율을 강화(1.33배→1.5배)」 · 「…확률이 증가(3할→5할)」)대로 바꿔 돌려준다. 「상성 : 2~8배」 조건이 붙은 것은 웹툴이 따로 본다 */
@@ -4068,7 +4075,7 @@ window.OM_FX = (() => {
       const q = String(p.eff || '').match(RK_MIRROR_RE);
       if (!q) continue;
       if (q[1] && !(m.states || {})[stEn(q[1])]) continue;
-      const perTurn = /【\s*소진\s*】/.test(String(p.eff));
+      const perTurn = headTag(p.eff, '소진');
       if (perTurn && +(x.potTurn || {})[p.name] === t) continue;
       out.push({
         name: () => p.name,
@@ -4139,7 +4146,7 @@ window.OM_FX = (() => {
       if (!p || !p.name || (p.ph && !p.apt) || (m.potOff && m.potOff[p.name])) continue;
       const q = String(p.eff || '').match(SWAP_INSTEAD_RE);
       if (!q) continue;
-      const sup = /【\s*보급\s*】/.test(String(p.eff));
+      const sup = headTag(p.eff, '보급');
       if (sup && ((m.potTurn || {})._sup || {})[p.name]) continue;
       if (sup) m.potTurn = Object.assign({}, m.potTurn || {}, { _sup: Object.assign({}, (m.potTurn || {})._sup || {}, { [p.name]: 1 }) });
       return { ab: q[1], nm: p.name };
@@ -9781,6 +9788,7 @@ window.OM_FX = (() => {
     TYPE_KO,
     NEG,
     MCODES,
+    headTag,
     ABN,
     stEn,
     stKo
