@@ -1242,6 +1242,12 @@ window.OM_FX = (() => {
         );
       case 'ally1s':
         return pick(allies, '아군 1체');
+      /* 12-06 「회생의기도」: 빈사인 아군(벤치 포함, 자신 빼고) 1체 */
+      case 'deadally':
+        return pick(
+          Object.values(b.mons || {}).filter(m => m && m.id !== self.id && !alive(m) && teamOf(b, m) === tm),
+          '빈사 아군 1체'
+        );
       /* 자신 포함 (트레이너 카드 · 10-26) */ case 'enemy1':
         return pick(enemies, '상대 1체');
       case 'any1':
@@ -2758,6 +2764,8 @@ window.OM_FX = (() => {
               continue;
             }
             L.push(`${m.name} 「특성 : ${op.tn}」 발동`);
+            /* 12-06 망령 (약사여래 전용 「「특성 : 대접」으로 회복한 아군 …」): 특성발동으로 돈 특성도 「특성이 발동했을 때」 계기를 남긴다 (웹툴 trWatch) */
+            m.trFire = { n: op.tn, k: Date.now() };
             const r = await run(a.ops, Object.assign({}, ctx, { self: m, name: op.tn, src: 'trait', _tf: (ctx._tf || 0) + 1, _pkKeep: 1, stack: 0 }));
             L.push(...((r && r.lines) || []));
           }
@@ -3427,6 +3435,18 @@ window.OM_FX = (() => {
               const r = await ctx.formTo(m, op.name, name);
               if (r) L.push(r);
             } else L.push(`${m.name} 「${name}」 폼체인지${op.name ? ' → ' + op.name : ''} — 폼 체인지 창에서`);
+          }
+          break;
+        }
+        case 'revive': {
+          const ts = await targets(b, self, op.tgt || 'deadally', ctx);
+          if (!ts.length) L.push(`「${name}」 빈사인 아군이 없다`);
+          const full = op.v === 'full' || reviveFull(self, name);
+          for (const m of ts) {
+            const mx = +m.hp.max || 0;
+            const fr = String(op.v || '1/2').split('/');
+            m.hp.cur = full ? mx : Math.max(1, Math.floor((mx * +fr[0]) / (+fr[1] || 1)));
+            L.push(`${m.name} 「${name}」로 부활 — HP ${m.hp.cur}/${mx}${full && op.v !== 'full' ? ` (${reviveFull(self, name)})` : ''}`);
           }
           break;
         }
@@ -5899,6 +5919,18 @@ window.OM_FX = (() => {
       .replace(/[《》「」『』]/g, '')
       .trim()
       .replace(/^[^\s/]{1,6}\s*\/\s*/, '');
+  }
+  /* 12-06 망령 (약사여래의 전생 「「회생의기도」로 부활시킨 아군이 「HP : 가득」이 된다」): 쓴 포켓몬의 포텐셜 · 전용 글에 이 꼴이 있고 그 기술이면 가득 — 돌려줌 = 그 포텐셜 이름 */
+  const REVIVE_FULL_RE = /「([^」]+)」\s*(?:으로|로)\s*부활(?:시킨|한)\s*아군(?:이|의)\s*「?\s*HP\s*:\s*가득\s*」?/;
+  function reviveFull(m, src) {
+    const mv = String(src || '')
+      .replace(/^기술\s*:\s*/, '')
+      .replace(/\s/g, '');
+    for (const p of [...((m && m.pots) || []), m && m.excl, ...((m && m.exclX) || [])]) {
+      const q = String((p && p.eff) || '').match(REVIVE_FULL_RE);
+      if (q && q[1].replace(/\s/g, '') === mv) return p.name || '';
+    }
+    return '';
   }
   /* 12-06 망령 「같은 이계면 불발」: 같은 이름의 이계 · 필드 · 스타디움이 이미 전개되어 있는가 (날씨 · 필드 · 룸의 11-05 규칙과 같음) */
   function stageUp(name) {
@@ -8765,6 +8797,11 @@ window.OM_FX = (() => {
           .trim();
         return { k: 'form', tgt, name: nm };
       }
+      /* 12-06 부활 [빈사아군1체] [1/2|가득] — 「회생의기도」 레디메이드 */
+      case '부활': {
+        const fr = words.find(w => /^\d+\/\d+$/.test(w));
+        return { k: 'revive', tgt: 'deadally', v: words.includes('가득') ? 'full' : fr || '1/2' };
+      }
       case '이계':
       case '필드전개':
       case '스타디움': {
@@ -9640,6 +9677,9 @@ window.OM_FX = (() => {
           break;
         case 'form':
           L.push('폼체인지' + tg(op.tgt) + (op.name ? ' ' + op.name : ''));
+          break;
+        case 'revive':
+          L.push('부활 ' + (op.v === 'full' ? '가득' : op.v || '1/2'));
           break;
         case 'stage':
           L.push('이계 ' + op.name + (op.turns > 0 ? ' ' + op.turns + '턴' : ''));
