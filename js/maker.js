@@ -4026,7 +4026,7 @@ function loadFx() {
   const one = src =>
     new Promise((res, rej) => {
       const s = document.createElement('script');
-      s.src = FX_SRC + src + '?v=202612061810fe';
+      s.src = FX_SRC + src + '?v=202612061900mc';
       s.onload = () => res();
       s.onerror = () => rej(new Error(src));
       document.head.appendChild(s);
@@ -10824,6 +10824,22 @@ function sizeSel(P, p, id) {
 function inp(path, val, o = {}) {
   return `<input data-p="${esc(path)}" value="${esc(val ?? '')}" ${o.id ? `id="${esc(o.id)}"` : ''} ${o.w ? `style="width:${o.w}"` : ''} ${o.ph ? `placeholder="${esc(o.ph)}"` : ''} ${o.num ? 'inputmode="decimal"' : ''} ${o.list ? `list="${o.list}"` : ''}>`;
 }
+/* 12-06 망령 「마술의장」: 고유 포텐셜과 따로 한 칸 — 고유 포텐셜 수에 세지 않는다. 의장 목록 · 효과 글은 fx 의 MCODES 하나 (웹툴 지시창에서 고유 포텐셜처럼 발동) */
+function mcodeHtml(t, ti) {
+  const L = (fxReady() && window.OM_FX.MCODES) || [];
+  const cur = t.mcode || '';
+  const hit = L.find(x => x.name === cur);
+  const opts = [['', '없음'], ...L.map(x => [x.name, x.name])];
+  if (cur && !hit) opts.push([cur, cur + ' (목록에 없음)']);
+  const desc = hit ? `<p class="small" style="margin:6px 0 0;white-space:pre-line">${esc(hit.eff)}</p>` : '';
+  const wait = L.length
+    ? ''
+    : `<span class="small faint">${FXST === 'fail' ? '효과 엔진을 불러오지 못했습니다 — 「구문 ⟳」' : '효과 엔진을 불러오는 중…'}</span>`;
+  return `<h3>『마술의장』<span class="small muted" style="font-weight:400">고유 포텐셜 수에 세지 않음 · 웹툴 지시창에서 고유 포텐셜처럼 발동</span></h3>
+  <label class="lbl" for="mc-${ti}">의장<select data-p="T.${ti}.mcode" id="mc-${ti}">${opts
+    .map(([v, l]) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(l)}</option>`)
+    .join('')}</select></label>${wait}${desc}`;
+}
 /* 『고유 포텐셜』 카드 — 트레이너의 얼굴이라 크게: 색 · 아이콘 · 부제(칭호)로 꾸민다 (u.color · u.icon · u.sub, 오레마스 시트 카드도 같은 색으로) */
 const UQ_COL = ['#7b4fd6', '#d6336c', '#e8590c', '#e0a800', '#2f9e44', '#0c8599', '#1c7ed6', '#495057'];
 /* 11-25 망령 「제목 글씨가 색을 그대로 따라가면 가시성 박살 — 검정 아니면 흰색」: 바탕 색의 밝기로 글자색을 검정/흰색 중에서 */
@@ -13041,6 +13057,7 @@ function trainerHTML(t, ti) {
      : ''
  }</span><span class="sp"></span><button class="btn sm" data-act="addU" data-i="${ti}">+ 고유 포텐셜</button></h3><div class="uql">
   ${t.unique.map((u, i) => uqCard(u, i, ti)).join('') || '<p class="small faint" style="margin:4px 0 0">아직 없습니다 — 「+ 고유 포텐셜」</p>'}</div></div>
+ <div class="panel mcpanel">${mcodeHtml(t, ti)}</div>
  <div class="panel">${fieldsHtml(t, `data-i="${ti}"`, 't')}</div>
  <div class="panel mksppanel">${spHtml(t, ti)}</div>
  <div class="panel mksppanel">${extHtml(t, ti)}</div>

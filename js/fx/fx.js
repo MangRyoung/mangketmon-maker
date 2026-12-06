@@ -228,6 +228,21 @@ window.OM_FX = (() => {
   const ABN = ['Poison', 'Toxic', 'Burn', 'Paralysis', 'Freeze', 'Sleep'];
   /* 「신비의부적」이 상태 이상 말고도 막는 상태. 12-06 망령 「공포」: 「신비의부적」「대타출동」 지속 중이면 실패 (대타출동은 NEG 에 넣어 막는다) */
   const SAFEGUARD_ST = ['Confusion', 'Fear'];
+  /* 12-06 망령 「마술의장」: 트레이너마다 고유 포텐셜과 따로 한 칸(제작기 t.mcode = 이름) — 능력 자질의 고유 포텐셜 수에 세지 않고, 웹툴은 고유 포텐셜처럼 발동한다
+    (오레마스 import.js 가 unique 끝에 mc:1 로 붙인다). 『마술예장 칼데아』 = 지령 횟수를 쓰지 않고 공격 · 특공 지령의 효과만 낸다 */
+  const MCODES = [
+    {
+      name: '마술예장 칼데아',
+      eff: '【1/시】【선행】/이 포텐셜을 『공격(특공) 지령』으로 취급한다.',
+      auto: '선택:\n- 공격 지령 → 랭크 지정에리어 공격+1 임시\n- 특공 지령 → 랭크 지정에리어 특공+1 임시'
+    },
+    { name: '마술협회 제복', eff: '【1/시】【사전】/아군의 【보급】 『포텐셜』 또는 「특성」 하나를 회복시킨다.', auto: '보급회복 지정에리어 하나' },
+    {
+      name: '아틀라스원 제복',
+      eff: '【1/시】【사전】/아군의 「상태 이상」을 치유하고 【탈진】 하나를 회복시킨다.',
+      auto: '치유 지정에리어 독,맹독,화상,마비,얼음,잠듦\n탈진회복 지정에리어 하나'
+    }
+  ];
   /* 11-06 망령: 「독」을 조건·치유·면역으로 쓰면 「맹독」도 포함 (「맹독」 지정은 맹독만) */
   const hasSt = (m, k) => {
     const s = (m && m.states) || {};
@@ -525,6 +540,14 @@ window.OM_FX = (() => {
     } catch (e) {}
     const i = Array.isArray(r) ? +r[0] : -1;
     return [ks[i >= 0 && i < ks.length ? i : 0]];
+  }
+  /* 12-06 망령 『아틀라스원 제복』 「【탈진】 하나를 회복」: 지금 【탈진】으로 못 쓰는 포텐셜 이름들 — 웹툴 limOf 와 같은 셈(쓴 턴 potTurn[이름] 부터 다음 턴 끝까지) */
+  const TAL_RE = /【\s*탈진\s*】/;
+  function talLocked(m, T) {
+    const pt = (m && m.potTurn) || {};
+    return [...(m.pots || []), m.excl, ...(m.exclX || [])]
+      .filter(p => p && p.name && TAL_RE.test(String(p.eff || '')) && pt[p.name] != null && T - +pt[p.name] <= 1)
+      .map(p => p.name);
   }
   /* 11-23 망령 「특성의 확률 / 배율을 변경하는 포텐셜」: 특성 레디메이드 · 시트 구문의 숫자를 그 포켓몬의 포텐셜 글(「「특성 : X」의 배율을 강화(1.33배→1.5배)」 · 「…확률이 증가(3할→5할)」)대로 바꿔 돌려준다. 「상성 : 2~8배」 조건이 붙은 것은 웹툴이 따로 본다 */
   function traitTune(m, name, res) {
@@ -3291,6 +3314,25 @@ window.OM_FX = (() => {
             );
           }
           L.push(`「${name}」 【보급】 회복${out.length ? ' → ' + out.join(' · ') : ' — 대상 없음'}`);
+          break;
+        }
+        case 'talrest': {
+          const T = +b.turn || 0;
+          const ts = await targets(b, self, op.tgt || 'self', ctx);
+          const out = [];
+          for (const m of ts) {
+            if (!m) continue;
+            const ks = talLocked(m, T);
+            if (!ks.length) {
+              out.push(`${m.name} (쓴 【탈진】 없음)`);
+              continue;
+            }
+            const pickK = await restPick(m, ks, op, ctx);
+            m.potTurn = Object.assign({}, m.potTurn || {});
+            for (const k of pickK) delete m.potTurn[k];
+            out.push(`${m.name} ${pickK.map(k => '『' + String(k).replace(/[『』]/g, '') + '』').join(' ')}`);
+          }
+          L.push(`「${name}」 【탈진】 회복${out.length ? ' → ' + out.join(' · ') : ' — 대상 없음'}`);
           break;
         }
         case 'itemdex': {
@@ -8427,6 +8469,9 @@ window.OM_FX = (() => {
       /* 11-22 망령 「【보급】 횟수를 회복시키는 포텐셜 자동화」: 대상의 【보급】(이번 등장에 쓴 표시)을 지운다 · 하나 = 쓴 【보급】 포텐셜 중 하나만 (여럿이면 고른다) */
       case '보급회복':
         return restOp('suprest', words);
+      /* 12-06 망령 『아틀라스원 제복』: 대상의 【탈진】(쓴 턴 표시)을 지운다 · 하나 = 지금 막힌 【탈진】 포텐셜 중 하나만 (여럿이면 고른다) */
+      case '탈진회복':
+        return restOp('talrest', words);
       case '레이드': {
         const m = words.join(' ').match(/구간[:：]?(\d+)/);
         return { k: 'raid', on: 1, x: m ? +m[1] : '', cond: 'cap', floor: 1, cure: 1, cstat: 1, rup: 1, rmod: 0 };
@@ -9444,6 +9489,9 @@ window.OM_FX = (() => {
         case 'suprest':
           L.push('보급회복' + (op.tgt ? tg(op.tgt) : '') + (op.one ? ' 하나' : ''));
           break;
+        case 'talrest':
+          L.push('탈진회복' + (op.tgt ? tg(op.tgt) : '') + (op.one ? ' 하나' : ''));
+          break;
         case 'basechg':
           L.push(
             '종족치변경' +
@@ -9732,6 +9780,7 @@ window.OM_FX = (() => {
     STAT_KO,
     TYPE_KO,
     NEG,
+    MCODES,
     ABN,
     stEn,
     stKo
