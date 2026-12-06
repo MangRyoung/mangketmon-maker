@@ -575,7 +575,7 @@ html.modal-on #mk{overflow:hidden}
 #mk .uqprev .uqc{cursor:default}
 #mk .uqsw1{width:26px;height:26px;border-radius:50%;border:2px solid var(--surface);box-shadow:0 0 0 1px var(--line);cursor:pointer;padding:0}
 #mk .uqsw1.on{box-shadow:0 0 0 2px var(--ink)}
-@media(max-width:700px){#mk .uqh{flex-wrap:wrap}#mk .uqn{font-size:16px}#mk .stgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){#mk .uqh{flex-wrap:wrap}#mk .uqn{font-size:16px}#mk .stgrid{grid-template-columns:repeat(2,minmax(0,1fr))}#mk .stgrid:not(.full)>.stc:nth-child(n+5){display:none}}
 /* 포켓몬 줄: 타입·특성(+효과) · 전용 포텐셜 · 파트너 별 */
 #mk .ph{grid-template-columns:52px minmax(160px,250px) minmax(150px,1fr) minmax(160px,1.35fr) minmax(236px,300px) auto}
 #mk .ptyab{min-width:0;display:flex;flex-direction:column;gap:2px}
@@ -1484,3 +1484,19 @@ html[data-vt="mm"] #mk .pcd-mkv dt{color:#cfae6e}
 #mk .pety.on{opacity:1;border-color:var(--ink)}
 #mk .pety.on::before{content:'✓ '}
 @media(max-width:700px){#mk .pety{min-height:36px;padding:5px 12px;font-size:13px}}
+/* 12-06 스탠딩 크게 보기 (stZoom) */
+#mk .stzm{position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:50%;border:1px solid var(--line);background:rgba(0,0,0,.55);color:#fff;font-size:12px;line-height:1;cursor:zoom-in;opacity:0;transition:opacity .15s}
+#mk .stcp:hover .stzm,#mk .stzm:focus-visible{opacity:1}
+@media(hover:none){#mk .stzm{opacity:.85}}
+.stzoom{position:fixed;inset:0;z-index:2000;display:flex;align-items:center;justify-content:center;background:rgba(6,6,10,0);transition:background .2s;padding:24px}
+.stzoom.on{background:rgba(6,6,10,.82)}
+.stzbox{display:flex;flex-direction:column;align-items:center;gap:10px;max-width:100%;max-height:100%;opacity:0;transform:scale(.97);transition:opacity .2s,transform .22s}
+.stzoom.on .stzbox{opacity:1;transform:none}
+.stzbox img{max-width:min(92vw,1100px);max-height:calc(100vh - 110px);object-fit:contain;border-radius:12px;background:repeating-conic-gradient(#2a2a30 0 25%,#222228 0 50%) 0 0/18px 18px}
+.stzcap{display:flex;gap:10px;align-items:baseline;color:#eee}
+.stzcap b{font-size:16px}
+.stzcap span{font-size:12px;opacity:.7}
+.stznav{position:absolute;top:50%;transform:translateY(-50%);width:46px;height:64px;border:0;border-radius:12px;background:rgba(255,255,255,.1);color:#fff;font-size:34px;line-height:1;cursor:pointer}
+.stznav:hover{background:rgba(255,255,255,.2)}
+.stznav.p{left:14px}.stznav.n{right:14px}
+.stzx{position:absolute;top:14px;right:14px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;font-size:17px;cursor:pointer}

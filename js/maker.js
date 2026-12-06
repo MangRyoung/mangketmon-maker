@@ -14477,7 +14477,8 @@ function standsHtml(o, key, full) {
   const st = o.stands || [],
     a = +o.standActive || 0;
   const K = `data-sk="${key}"`;
-  const LIM = 2;
+  /* 12-06 망령 「칸도 널널한데 2장만 보여줄 이유가 있어? 4~5장은 들어가는 거 아닌가」: 시트에서 미리 보는 스탠딩 5장 (휴대폰 두 칸 판은 4장 — css) */
+  const LIM = 5;
   const show =
     full || st.length <= LIM
       ? st.map((s, k) => k)
@@ -14486,13 +14487,13 @@ function standsHtml(o, key, full) {
   <div class="row" style="gap:4px"><label class="btn sm pri" tabindex="0" role="button" data-kbd>파일 고르기<input type="file" accept="image/png,image/webp,image/gif,image/jpeg" multiple data-sfiles="${key}" hidden></label><label class="btn sm" tabindex="0" role="button" data-kbd>폴더 올리기<input type="file" webkitdirectory multiple data-sfiles="${key}" hidden></label><button type="button" class="btn sm ghost" data-act="scut" ${K} title="포트레이트 따기에서 자르거나 배경을 지운 뒤 스탠딩으로 올린다">✂ 자르기</button><span class="small muted" data-sprog="${key}"></span></div></div>
   ${
     st.length
-      ? `<div class="stgrid">${show
+      ? `<div class="stgrid${full ? ' full' : ''}">${show
           .map(k => [st[k], k])
           .map(
             ([
               s,
               k
-            ]) => `<div class="stc ${k === a ? 'on' : ''}"><div class="stcp" data-act="sdef" ${K} data-k="${k}" title="눌러서 기본 그림으로">${s.src ? `<img src="${esc(s.src)}" alt="" loading="lazy">` : ''}${k === a ? '<span class="stcon">기본</span>' : ''}</div>
+            ]) => `<div class="stc ${k === a ? 'on' : ''}"><div class="stcp" data-act="sdef" ${K} data-k="${k}" title="눌러서 기본 그림으로">${s.src ? `<img src="${esc(s.src)}" alt="" loading="lazy">` : ''}${k === a ? '<span class="stcon">기본</span>' : ''}${s.src ? `<button type="button" class="stzm" data-act="szoom" ${K} data-k="${k}" title="크게 보기">🔍</button>` : ''}</div>
    <div class="stcf"><input type="text" value="${esc(s.label || '')}" data-sl="${key}:${k}" placeholder="라벨" aria-label="라벨"><input type="number" value="${+s.point || 0}" data-spt="${key}:${k}" title="보정 — 위로 올릴 px (음수면 내림)" aria-label="보정"></div>
    <div class="stcf"><select data-skd="${key}:${k}" title="오레마스 무대에 서는 모양 — 자동: 그림 비율 · 스탠딩: 틀 없이 전신 · 초상: 네모 틀">${[
      ['', '모양 자동'],
@@ -14506,7 +14507,7 @@ function standsHtml(o, key, full) {
           )
           .join(
             ''
-          )}</div>${!full && st.length > LIM ? `<button type="button" class="btn sm stmgr" data-act="smgr" ${K}>스탠딩 관리 · 전체 ${st.length}장 보기 (+${st.length - show.length})</button>` : ''}`
+          )}</div>${!full && st.length > LIM ? `<button type="button" class="btn sm stmgr" data-act="smgr" ${K}>스탠딩 관리 · 전체 ${st.length}장 보기</button>` : ''}`
       : '<div class="small muted" style="margin-top:6px">아직 없음 — 없으면 오레마스에서 위 이미지(초상)로 선다</div>'
   }
   <details class="stmore"><summary class="small muted">그림 주소로 추가</summary><div class="row" style="gap:4px;margin-top:4px"><input type="text" data-sul="${key}" placeholder="라벨" style="width:100px"><input type="text" data-suu="${key}" placeholder="https://…" style="flex:1;min-width:120px"><button type="button" class="btn sm" data-act="sadd" ${K}>추가</button></div></details></div>`;
@@ -14590,6 +14591,51 @@ async function stAct(b) {
   save();
   refreshTrainer(R.t);
 }
+/* 12-06 망령 「넣어 둔 스탠딩 크게 볼 수 있는 기능도」: 카드 그림의 🔍 → 화면 가득 크게 (◀ ▶ · ← → 로 넘기기 · 바깥 · Esc 로 닫기 · 투명 부분은 체크 무늬) */
+function stZoom(key, k0) {
+  const R = stRef(key);
+  const L = ((R.o && R.o.stands) || []).filter(s => s && s.src);
+  if (!L.length) return;
+  const all = (R.o.stands || []).map((s, i) => [s, i]).filter(([s]) => s && s.src);
+  let i = Math.max(
+    0,
+    all.findIndex(([, j]) => j === k0)
+  );
+  const ov = document.createElement('div');
+  ov.className = 'stzoom';
+  ov.innerHTML = `<div class="stzbox"><img alt=""><div class="stzcap"><b></b><span></span></div></div><button type="button" class="stznav p" title="앞 (←)">‹</button><button type="button" class="stznav n" title="다음 (→)">›</button><button type="button" class="stzx" title="닫기 (Esc)">✕</button>`;
+  const paint = () => {
+    const [s] = all[i];
+    ov.querySelector('img').src = s.src;
+    ov.querySelector('.stzcap b').textContent = s.label || '기본';
+    ov.querySelector('.stzcap span').textContent = `${R.o.name || ''} · ${i + 1} / ${all.length}`;
+    ov.querySelectorAll('.stznav').forEach(x => (x.hidden = all.length < 2));
+  };
+  const go = d => {
+    i = (i + d + all.length) % all.length;
+    paint();
+  };
+  const close = () => {
+    ov.remove();
+    document.removeEventListener('keydown', key2, true);
+  };
+  const key2 = e => {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      close();
+    } else if (e.key === 'ArrowLeft') go(-1);
+    else if (e.key === 'ArrowRight') go(1);
+  };
+  ov.addEventListener('click', e => {
+    if (e.target.closest('.stznav.p')) return go(-1);
+    if (e.target.closest('.stznav.n')) return go(1);
+    if (e.target === ov || e.target.closest('.stzx')) close();
+  });
+  document.addEventListener('keydown', key2, true);
+  document.body.appendChild(ov);
+  paint();
+  requestAnimationFrame(() => ov.classList.add('on'));
+}
 /* 11-07 망령 「스탠딩이 세로로 쭉 늘어난다 — 기본은 2개만, 더 보려면 관리 창」: 시트에는 기본 그림 + 1장, 나머지는 「스탠딩 관리」 창에서 (창 안 입력 · 버튼은 stChange · stAct 를 같이 쓴다) */
 function openStMgr(key) {
   const R = stRef(key);
@@ -14606,6 +14652,7 @@ function openStMgr(key) {
     const b = e.target.closest('[data-act]');
     if (b && ['sdef', 'sdel', 'sadd'].includes(b.dataset.act)) await stAct(b);
     if (b && b.dataset.act === 'scut') stCut(b);
+    if (b && b.dataset.act === 'szoom') stZoom(b.dataset.sk, +b.dataset.k);
   });
   l.addEventListener('change', e => stChange(e.target));
 }
@@ -15308,6 +15355,9 @@ $('#v-char').addEventListener('click', async e => {
       break;
     case 'scut':
       stCut(b);
+      break;
+    case 'szoom':
+      stZoom(b.dataset.sk, +b.dataset.k);
       break;
     case 'smgr':
       openStMgr(b.dataset.sk);
