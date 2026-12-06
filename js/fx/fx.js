@@ -1566,6 +1566,11 @@ window.OM_FX = (() => {
     }
     if (op.hpr != null && !(+h.prio >= +op.hpr)) return false;
     if (op.hair && !h.air) return false;
+    if (op.hro && op.hro.length) {
+      const DR = (h.defRoles || []).flatMap(r => [nm(r), ...roleFams(r).map(nm)]);
+      const has = op.hro.some(x => DR.includes(nm(x)));
+      if (op.hron ? has : !has) return false;
+    }
     return true;
   }
   function hitDesc(op) {
@@ -1579,6 +1584,7 @@ window.OM_FX = (() => {
       op.hat ? '공격' : '',
       op.hfo ? '상대' : '',
       (op.hit || []).length ? '상대소지품:' + (op.hitn ? '!' : '') + op.hit.join(',') : '',
+      (op.hro || []).length ? '상대역할:' + (op.hron ? '!' : '') + op.hro.join(',') : '',
       op.hpr != null ? '우선도≥' + op.hpr : '',
       op.hair ? '상대공중' : '',
       op.once ? '한번' : ''
@@ -2810,6 +2816,17 @@ window.OM_FX = (() => {
         case 'abswap': {
           const ts = await targets(b, self, op.tgt || 'enemy1', ctx);
           for (const t of ts) if (t && t.id !== self.id) L.push(...abSwap(self, t, name));
+          break;
+        }
+        case 'abcopy': {
+          const t = (await targets(b, self, op.tgt || 'ally1', ctx)).find(x => x && x.id !== self.id);
+          const tn = t && String(t.ability || '');
+          if (!tn || tn === String(self.ability || '')) {
+            L.push(`${self.name} 「${name}」 — 따라 할 특성이 없다`);
+            break;
+          }
+          setAb(self, tn, name);
+          L.push(`${self.name} 특성 → 「${tn}」 (${t.name}의 특성을 따라 함)`);
           break;
         }
         case 'future': {
@@ -8053,6 +8070,9 @@ window.OM_FX = (() => {
       }
       case '특성교환':
         return { k: 'abswap', tgt: tgtOf(words) || 'enemy1' }; /* 12-05 「특성교환 [대상]」 = 자신과 대상의 특성을 맞바꾼다 (기술 : 스킬스왑) */
+      /* 12-07 망령 「작은 퀴리의 진단 자동화」: 「특성복사 [대상]」 = 자신이 대상(기본 아군1체)과 같은 특성이 된다 (「아군과 같은 「특성」이 된다」) */
+      case '특성복사':
+        return { k: 'abcopy', tgt: tgtOf(words) || 'ally1' };
       case '포텐셜무효': {
         const W = pullWhile(words);
         return { k: 'potoff', whl: 1, wc: W.c };
@@ -8390,7 +8410,14 @@ window.OM_FX = (() => {
             else if (x === '한번' || x === '한번만' || x === '1회') op.once = 1;
             else if (x === '상대공중' || x === '대상공중')
               op.hair = 1; /* 11-26 09:04 망령 「기술의 우선도 체크가 트리거에 안 돼 있다고?」 · 「다음에 내보내는(한 번만)은 구분 시켜」 · 「떨어뜨리기는 비행이나 공중에 떠 있는 대상만」: 우선도≥N(그 기술의 우선도가 N 이상) · 한번(나와서 그 기술을 처음 낼 때만 — 빗나가도 쓴 것 · 필드를 떠나면 다시) · 상대공중(맞은 대상이 땅 위가 아님) */
-            else if ((q = x.match(/^(?:상대|대상)소지품[:：](!)?(.+)$/))) {
+            else if ((q = x.match(/^(?:상대|대상)역할[:：](!)?(.+)$/))) {
+              /* 12-07 망령 「파계승의 서원 ② 자동화」: 상대역할:어태커 (맞은 대상의 역할 — 상위 역할 포함) · 상대역할:!어태커,에이스 = 그 역할이 아닐 때 */
+              op.hro = q[2]
+                .split(/[,·]/)
+                .map(y => y.trim())
+                .filter(Boolean);
+              if (q[1]) op.hron = 1;
+            } else if ((q = x.match(/^(?:상대|대상)소지품[:：](!)?(.+)$/))) {
               op.hit = q[2]
                 .split(/[,·]/)
                 .map(y => y.trim())
@@ -9286,6 +9313,9 @@ window.OM_FX = (() => {
           break;
         case 'abswap':
           L.push('특성교환' + tga(op.tgt));
+          break;
+        case 'abcopy':
+          L.push('특성복사' + tga(op.tgt));
           break;
         case 'item':
           L.push(
