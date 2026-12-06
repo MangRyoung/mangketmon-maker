@@ -332,6 +332,18 @@ window.OM_FX = (() => {
     return PICK5[bi - 1];
   }
   /* 12-05 망령 「만들어」 (따라큐 『수수께끼 탈』): 해석 차단은 묻는 쪽이 조건을 따지지 않으므로 여기서 자신 쪽 조건(탈미발동 · 상태: …)을 본다 */
+  /* 12-07 망령 「매직미러 ② 특성 글이 너무 길다」 → 기술 태그 「#반사 불가」: 그 25개 기술은 어떤 「반사」 로도 되돌리지 않는다.
+    기술 DB 태그(제작기 data/db.js)가 기준이고, 태그가 안 실린 옛 기술표(웹툴 data/moves.js 등)를 위해 이름 표도 둔다 */
+  const NO_BOUNCE = new Set(
+    '가드스왑,하트스왑,파워스왑,스피드스왑,가드셰어,파워셰어,아픔나누기,스킬스왑,역할,미러타입,트릭,바꿔치기,기프트패스,흉내내기,스케치,변신,선취,지휘,순서미루기,록온,마음의눈,사이코시프트,악몽,추억의선물,자연의힘'.split(
+      ','
+    )
+  );
+  function noBounce(mv) {
+    if (!mv) return false;
+    const tags = [...(mv.tags || []), ...String(mv.tag || '').split(/[,]+/)].map(t => String(t).replace(/[#\s]/g, ''));
+    return tags.includes('반사불가') || NO_BOUNCE.has(String(mv.name || '').replace(/\s/g, ''));
+  }
   function spOf(m, kind) {
     const t = curTurn();
     const live = e => (!kind || e.sp === kind) && !itemOff(m, e) && !(e.until >= 0 && t > e.until);
@@ -9830,6 +9842,7 @@ window.OM_FX = (() => {
     roleFams,
     ROLE_FAM,
     spOf,
+    noBounce,
     spDesc,
     SP_KO,
     reAura,
