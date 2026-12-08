@@ -455,6 +455,9 @@ function misagG3(rank) {
 /* 11-11 망령 「6체 덱에서 서브 — 2명이서 할 때 3+3 합치기를 위해 PL 4체 중 하나를 서브로」: 1인 3체 = 각성체 2 + 서브 1 (시트에 고정, 「서브」 체크).
    서브는 PL 4체 몫의 1/4 만 가져간다 — 통솔점 · PT 기술점 (「통솔점 자체는 정해야 — 아니면 A 를 서브로 박으면 되니까」 · 「서브가 4체 기술점의 1/4」). 비율 · 맞춤은 테이블·계산식 「미사그」 subRatio · subRound */
 const subOf = t => (isMisag(t) ? t.pokemon.filter(p => p && p.sub) : []);
+/* 12-08 망령 「통솔형은 서브 2체 등록 할 수 있게」 → 통솔 A 이상(A- · A+ · AA 포함)이면 서브 후보 2체 · 3+3 에는 그때그때 1체만 데려간다 · 상한은 한 체마다 따로 */
+const SUB_MAX_LEAD = 2;
+const subMax = t => ((RV[strip((t.ranks || {})['통솔'])] ?? -9) >= RV.A ? SUB_MAX_LEAD : 1);
 function mSub(x) {
   const R = MR();
   const r = String(R.subRound || MISAG_DEF.subRound);
@@ -480,13 +483,21 @@ function misagThreeChecks(t) {
   const S = subOf(t);
   if (!S.length) return out;
   const tag = '3체 기준 (서브)';
-  if (S.length > 1) out.push(`${tag} — 서브는 1체만 (지금 ${S.length}체: ${S.map(p => p.name || '이름 없음').join(', ')})`);
-  const sp = S[0];
-  if (awOf(t, sp)) out.push(`${tag} — 각성체(${sp.name || '이름 없음'})는 서브가 될 수 없다 · PL 포켓몬 중에서 고른다`);
-  const C =
-    subCaps(
-      t
-    ); /* 11-12 01:14 망령 「통솔점 1/4 면 통솔형이 손해를 많이 본다 — 서브 프라이드는 각성체(보조) 이하」: 통솔점 1/4 대신 프라이드 상한 = 각성 (보조) 프라이드(subPr) */
+  const mx = subMax(t);
+  if (S.length > mx)
+    out.push(`${tag} — 서브는 ${mx}체까지${mx > 1 ? ' (통솔 A 이상)' : ''} (지금 ${S.length}체: ${S.map(p => p.name || '이름 없음').join(', ')})`);
+  for (const sp of S) out.push(...subOneChecks(t, sp, tag));
+  return out;
+}
+/* 서브 한 체 검사 — 서브가 2체(통솔 A 이상)여도 3+3 에는 1체만 데려가니 상한은 한 체마다 */
+function subOneChecks(t, sp, tag) {
+  const out = [];
+  const nm = sp.name || '이름 없음';
+  if (awOf(t, sp)) {
+    out.push(`${tag} — 각성체(${nm})는 서브가 될 수 없다 · PL 포켓몬 중에서 고른다`);
+    return out;
+  }
+  /* 11-12 01:14 망령 「통솔점 1/4 면 통솔형이 손해를 많이 본다 — 서브 프라이드는 각성체(보조) 이하」: 통솔점 1/4 대신 프라이드 상한 = 각성 (보조) 프라이드(subPr) */
   {
     const cap = subPrCap(t),
       have = prideOf(sp);
@@ -494,14 +505,13 @@ function misagThreeChecks(t) {
       const r = prRow(k);
       return r ? pnum(r[1], 0) : 0;
     };
-    if (cap && have && pv(have) > pv(cap) + 1e-9)
-      out.push(`${tag} — ${sp.name || '이름 없음'} 프라이드 ${have} — 서브는 각성체(보조) 프라이드 ${cap} 이하`);
+    if (cap && have && pv(have) > pv(cap) + 1e-9) out.push(`${tag} — ${nm} 프라이드 ${have} — 서브는 각성체(보조) 프라이드 ${cap} 이하`);
   }
   {
+    const C = subCaps(t);
     const c = moveCap(t, sp);
     const u = c.mode === 'count' ? c.pt : c.used;
-    if (u > C.pt + 1e-9)
-      out.push(`${tag} — ${sp.name || '이름 없음'} PT 기술점 ${u} / ${C.pt} (PL 4체 PT 기술점 ${C.ptAll} × ${MR().subRatio || MISAG_DEF.subRatio})`);
+    if (u > C.pt + 1e-9) out.push(`${tag} — ${nm} PT 기술점 ${u} / ${C.pt} (PL 4체 PT 기술점 ${C.ptAll} × ${MR().subRatio || MISAG_DEF.subRatio})`);
   }
   /* 11-11 망령 「B-1 는 데려온 3체 기준」: 통솔 대가 B-1(특정 타입 3체 이상)이면 각성체 2 + 서브 셋 다 지정 타입 · A-1 은 2체 규칙과 같게 · A-2 는 짝 PC 도 꺼짐(웹툴은 원래 「아군」 전부) */
   {
@@ -518,7 +528,7 @@ function misagThreeChecks(t) {
   if (mOn('twoRole')) {
     const r = roleOf(sp);
     const hit = awList(t).filter(a => roleOf(a) && roleOf(a) === r && r !== '역할 포텐셜');
-    if (r && hit.length) out.push(`${tag} — 서브와 각성체의 역할이 같습니다 (『${r}』) · 3체 안에서는 역할 중복 불가`);
+    if (r && hit.length) out.push(`${tag} — 서브 ${nm} 와 각성체의 역할이 같습니다 (『${r}』) · 3체 안에서는 역할 중복 불가`);
   }
   return out;
 }

@@ -2655,11 +2655,18 @@ function isockTri(t, K) {
   const rk = K.rk,
     adj = K.adj || 0;
   const A = awList(t),
-    Sb = subOf(t).slice(0, 1);
+    Sb = subOf(t).slice(0, subMax(t));
+  /* 서브 2체(통솔 A 이상)면 3+3 에는 1체만 — 소켓이 더 큰 쪽으로 셈 */
+  const sb3 = Sb.length ? Sb.map(s => [s, isockOfList([...A, s])]).sort((x, y) => y[1] - x[1])[0] : null;
   const cap = T => (T[rk] != null ? Math.round((T[rk] + adj) * 10) / 10 : null);
   const rows = [
     ['2체', '각성체 2', isockOfList(A), cap(ISOCK_CAP1)],
-    ['3체', Sb.length ? '각성체 2 + 서브 ' + (Sb[0].name || '') : '서브를 고르면 셈', Sb.length ? isockOfList([...A, ...Sb]) : null, cap(ISOCK_CAP3)],
+    [
+      '3체',
+      sb3 ? '각성체 2 + 서브 ' + (sb3[0].name || '') + (Sb.length > 1 ? ' (서브 2체 중 소켓이 큰 쪽)' : '') : '서브를 고르면 셈',
+      sb3 ? sb3[1] : null,
+      cap(ISOCK_CAP3)
+    ],
     ['6체', '전부', K.u, cap(ISOCK_CAP)]
   ];
   return `<div class="row small" style="gap:10px;flex-wrap:wrap;margin-top:6px">${rows
@@ -3239,6 +3246,9 @@ function misagG3(rank) {
 /* 11-11 망령 「6체 덱에서 서브 — 2명이서 할 때 3+3 합치기를 위해 PL 4체 중 하나를 서브로」: 1인 3체 = 각성체 2 + 서브 1 (시트에 고정, 「서브」 체크).
    서브는 PL 4체 몫의 1/4 만 가져간다 — 통솔점 · PT 기술점 (「통솔점 자체는 정해야 — 아니면 A 를 서브로 박으면 되니까」 · 「서브가 4체 기술점의 1/4」). 비율 · 맞춤은 테이블·계산식 「미사그」 subRatio · subRound */
 const subOf = t => (isMisag(t) ? t.pokemon.filter(p => p && p.sub) : []);
+/* 12-08 망령 「통솔형은 서브 2체 등록 할 수 있게」 → 통솔 A 이상(A- · A+ · AA 포함)이면 서브 후보 2체 · 3+3 에는 그때그때 1체만 데려간다 · 상한은 한 체마다 따로 */
+const SUB_MAX_LEAD = 2;
+const subMax = t => ((RV[strip((t.ranks || {})['통솔'])] ?? -9) >= RV.A ? SUB_MAX_LEAD : 1);
 function mSub(x) {
   const R = MR();
   const r = String(R.subRound || MISAG_DEF.subRound);
@@ -3264,13 +3274,21 @@ function misagThreeChecks(t) {
   const S = subOf(t);
   if (!S.length) return out;
   const tag = '3체 기준 (서브)';
-  if (S.length > 1) out.push(`${tag} — 서브는 1체만 (지금 ${S.length}체: ${S.map(p => p.name || '이름 없음').join(', ')})`);
-  const sp = S[0];
-  if (awOf(t, sp)) out.push(`${tag} — 각성체(${sp.name || '이름 없음'})는 서브가 될 수 없다 · PL 포켓몬 중에서 고른다`);
-  const C =
-    subCaps(
-      t
-    ); /* 11-12 01:14 망령 「통솔점 1/4 면 통솔형이 손해를 많이 본다 — 서브 프라이드는 각성체(보조) 이하」: 통솔점 1/4 대신 프라이드 상한 = 각성 (보조) 프라이드(subPr) */
+  const mx = subMax(t);
+  if (S.length > mx)
+    out.push(`${tag} — 서브는 ${mx}체까지${mx > 1 ? ' (통솔 A 이상)' : ''} (지금 ${S.length}체: ${S.map(p => p.name || '이름 없음').join(', ')})`);
+  for (const sp of S) out.push(...subOneChecks(t, sp, tag));
+  return out;
+}
+/* 서브 한 체 검사 — 서브가 2체(통솔 A 이상)여도 3+3 에는 1체만 데려가니 상한은 한 체마다 */
+function subOneChecks(t, sp, tag) {
+  const out = [];
+  const nm = sp.name || '이름 없음';
+  if (awOf(t, sp)) {
+    out.push(`${tag} — 각성체(${nm})는 서브가 될 수 없다 · PL 포켓몬 중에서 고른다`);
+    return out;
+  }
+  /* 11-12 01:14 망령 「통솔점 1/4 면 통솔형이 손해를 많이 본다 — 서브 프라이드는 각성체(보조) 이하」: 통솔점 1/4 대신 프라이드 상한 = 각성 (보조) 프라이드(subPr) */
   {
     const cap = subPrCap(t),
       have = prideOf(sp);
@@ -3278,14 +3296,13 @@ function misagThreeChecks(t) {
       const r = prRow(k);
       return r ? pnum(r[1], 0) : 0;
     };
-    if (cap && have && pv(have) > pv(cap) + 1e-9)
-      out.push(`${tag} — ${sp.name || '이름 없음'} 프라이드 ${have} — 서브는 각성체(보조) 프라이드 ${cap} 이하`);
+    if (cap && have && pv(have) > pv(cap) + 1e-9) out.push(`${tag} — ${nm} 프라이드 ${have} — 서브는 각성체(보조) 프라이드 ${cap} 이하`);
   }
   {
+    const C = subCaps(t);
     const c = moveCap(t, sp);
     const u = c.mode === 'count' ? c.pt : c.used;
-    if (u > C.pt + 1e-9)
-      out.push(`${tag} — ${sp.name || '이름 없음'} PT 기술점 ${u} / ${C.pt} (PL 4체 PT 기술점 ${C.ptAll} × ${MR().subRatio || MISAG_DEF.subRatio})`);
+    if (u > C.pt + 1e-9) out.push(`${tag} — ${nm} PT 기술점 ${u} / ${C.pt} (PL 4체 PT 기술점 ${C.ptAll} × ${MR().subRatio || MISAG_DEF.subRatio})`);
   }
   /* 11-11 망령 「B-1 는 데려온 3체 기준」: 통솔 대가 B-1(특정 타입 3체 이상)이면 각성체 2 + 서브 셋 다 지정 타입 · A-1 은 2체 규칙과 같게 · A-2 는 짝 PC 도 꺼짐(웹툴은 원래 「아군」 전부) */
   {
@@ -3302,7 +3319,7 @@ function misagThreeChecks(t) {
   if (mOn('twoRole')) {
     const r = roleOf(sp);
     const hit = awList(t).filter(a => roleOf(a) && roleOf(a) === r && r !== '역할 포텐셜');
-    if (r && hit.length) out.push(`${tag} — 서브와 각성체의 역할이 같습니다 (『${r}』) · 3체 안에서는 역할 중복 불가`);
+    if (r && hit.length) out.push(`${tag} — 서브 ${nm} 와 각성체의 역할이 같습니다 (『${r}』) · 3체 안에서는 역할 중복 불가`);
   }
   return out;
 }
@@ -13319,7 +13336,7 @@ function baseTab(t, ti, p, pi, P) {
    }
    <label class="lbl" for="pt-${id}">파트너<span class="row small" style="min-height:30px"><input type="checkbox" id="pt-${id}" data-p="${P}.partner" ${p.partner ? 'checked' : ''}>통솔점 1 할인</span></label>
    <label class="lbl" for="bn-${id}" title="대기(벤치) — 통솔점 · 【1/시】 · PT 기술점 셈에서 뺀다 (기술 할인점 · 분배레벨 · 전용은 그대로)">대기<span class="row small" style="min-height:30px"><input type="checkbox" id="bn-${id}" data-p="${P}.bench" ${p.bench ? 'checked' : ''}>벤치 · 셈에서 뺌</span></label>
-   ${isMisag(t) && !awOf(t, p) ? `<label class="lbl" for="sb-${id}" title="서브 — 2명이서 할 때 3+3 으로 합치는 1인 3체(각성체 2 + 서브 1)에 데려가는 PL 포켓몬. 트레이너마다 1체 · 프라이드는 각성체(보조) ${esc(subPrCap(t) || '')} 이하 · PT 기술점은 PL 4체 몫의 ${esc(MR().subRatio || MISAG_DEF.subRatio)} 까지">서브<span class="row small" style="min-height:30px"><input type="checkbox" id="sb-${id}" data-p="${P}.sub" ${p.sub ? 'checked' : ''}>3+3 때 데려감</span></label>` : ''}
+   ${isMisag(t) && !awOf(t, p) ? `<label class="lbl" for="sb-${id}" title="서브 — 2명이서 할 때 3+3 으로 합치는 1인 3체(각성체 2 + 서브 1)에 데려가는 PL 포켓몬. 트레이너마다 ${subMax(t)}체${subMax(t) > 1 ? '(통솔 A 이상 — 나설 때 1체만 고름)' : ''} · 프라이드는 각성체(보조) ${esc(subPrCap(t) || '')} 이하 · PT 기술점은 PL 4체 몫의 ${esc(MR().subRatio || MISAG_DEF.subRatio)} 까지">서브<span class="row small" style="min-height:30px"><input type="checkbox" id="sb-${id}" data-p="${P}.sub" ${p.sub ? 'checked' : ''}>3+3 때 데려감</span></label>` : ''}
    ${
      isMisag(t)
        ? `<label class="lbl" for="aw-${id}">각성체 <span class="faint">미사그 · GM 제작</span><select data-p="${P}.awaken" id="aw-${id}">${[
@@ -13883,12 +13900,9 @@ $('#v-char').addEventListener('input', e => {
   const [o, k] = getRef(p);
   if (!o) return;
   o[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
-  if (k === 'sub' && o[k]) {
-    const tt = S.trainers[+p.split('.')[1]];
-    if (tt) for (const q of tt.pokemon) if (q !== o && q.sub) delete q.sub;
-  }
+  if (k === 'sub' && o[k]) subKeepMax(S.trainers[+p.split('.')[1]], o);
   if (k === 'sub' && !o[k]) delete o.sub;
-  /* 11-11 서브는 트레이너마다 1체 */ {
+  {
     const c = e.target.closest('article.pk,section.folder');
     SVF.id = c ? c.id : null;
   }
@@ -13898,6 +13912,12 @@ $('#v-char').addEventListener('input', e => {
   clearTimeout(rT);
   rT = setTimeout(() => t && refreshTrainer(t), 550);
 });
+/* 11-11 서브는 트레이너마다 1체 · 12-08 통솔 A 이상은 2체(subMax) — 넘치면 먼저 골라 둔 것부터 끈다 */
+function subKeepMax(tt, o) {
+  if (!tt) return;
+  const others = tt.pokemon.filter(q => q && q !== o && q.sub);
+  while (others.length > subMax(tt) - 1) delete others.shift().sub;
+}
 /* 10-25 망령: 능력치 막대를 좌우로 끌어 종족치 조절 (0~200 눈금 · 놓으면 저장하고 다시 그림) */
 {
   let dg = null;

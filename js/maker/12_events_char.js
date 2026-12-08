@@ -161,12 +161,9 @@ $('#v-char').addEventListener('input', e => {
   const [o, k] = getRef(p);
   if (!o) return;
   o[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
-  if (k === 'sub' && o[k]) {
-    const tt = S.trainers[+p.split('.')[1]];
-    if (tt) for (const q of tt.pokemon) if (q !== o && q.sub) delete q.sub;
-  }
+  if (k === 'sub' && o[k]) subKeepMax(S.trainers[+p.split('.')[1]], o);
   if (k === 'sub' && !o[k]) delete o.sub;
-  /* 11-11 서브는 트레이너마다 1체 */ {
+  {
     const c = e.target.closest('article.pk,section.folder');
     SVF.id = c ? c.id : null;
   }
@@ -176,6 +173,12 @@ $('#v-char').addEventListener('input', e => {
   clearTimeout(rT);
   rT = setTimeout(() => t && refreshTrainer(t), 550);
 });
+/* 11-11 서브는 트레이너마다 1체 · 12-08 통솔 A 이상은 2체(subMax) — 넘치면 먼저 골라 둔 것부터 끈다 */
+function subKeepMax(tt, o) {
+  if (!tt) return;
+  const others = tt.pokemon.filter(q => q && q !== o && q.sub);
+  while (others.length > subMax(tt) - 1) delete others.shift().sub;
+}
 /* 10-25 망령: 능력치 막대를 좌우로 끌어 종족치 조절 (0~200 눈금 · 놓으면 저장하고 다시 그림) */
 {
   let dg = null;

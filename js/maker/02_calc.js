@@ -1928,11 +1928,18 @@ function isockTri(t, K) {
   const rk = K.rk,
     adj = K.adj || 0;
   const A = awList(t),
-    Sb = subOf(t).slice(0, 1);
+    Sb = subOf(t).slice(0, subMax(t));
+  /* 서브 2체(통솔 A 이상)면 3+3 에는 1체만 — 소켓이 더 큰 쪽으로 셈 */
+  const sb3 = Sb.length ? Sb.map(s => [s, isockOfList([...A, s])]).sort((x, y) => y[1] - x[1])[0] : null;
   const cap = T => (T[rk] != null ? Math.round((T[rk] + adj) * 10) / 10 : null);
   const rows = [
     ['2체', '각성체 2', isockOfList(A), cap(ISOCK_CAP1)],
-    ['3체', Sb.length ? '각성체 2 + 서브 ' + (Sb[0].name || '') : '서브를 고르면 셈', Sb.length ? isockOfList([...A, ...Sb]) : null, cap(ISOCK_CAP3)],
+    [
+      '3체',
+      sb3 ? '각성체 2 + 서브 ' + (sb3[0].name || '') + (Sb.length > 1 ? ' (서브 2체 중 소켓이 큰 쪽)' : '') : '서브를 고르면 셈',
+      sb3 ? sb3[1] : null,
+      cap(ISOCK_CAP3)
+    ],
     ['6체', '전부', K.u, cap(ISOCK_CAP)]
   ];
   return `<div class="row small" style="gap:10px;flex-wrap:wrap;margin-top:6px">${rows

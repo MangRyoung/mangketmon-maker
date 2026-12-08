@@ -3160,7 +3160,7 @@ function baseTab(t, ti, p, pi, P) {
    }
    <label class="lbl" for="pt-${id}">파트너<span class="row small" style="min-height:30px"><input type="checkbox" id="pt-${id}" data-p="${P}.partner" ${p.partner ? 'checked' : ''}>통솔점 1 할인</span></label>
    <label class="lbl" for="bn-${id}" title="대기(벤치) — 통솔점 · 【1/시】 · PT 기술점 셈에서 뺀다 (기술 할인점 · 분배레벨 · 전용은 그대로)">대기<span class="row small" style="min-height:30px"><input type="checkbox" id="bn-${id}" data-p="${P}.bench" ${p.bench ? 'checked' : ''}>벤치 · 셈에서 뺌</span></label>
-   ${isMisag(t) && !awOf(t, p) ? `<label class="lbl" for="sb-${id}" title="서브 — 2명이서 할 때 3+3 으로 합치는 1인 3체(각성체 2 + 서브 1)에 데려가는 PL 포켓몬. 트레이너마다 1체 · 프라이드는 각성체(보조) ${esc(subPrCap(t) || '')} 이하 · PT 기술점은 PL 4체 몫의 ${esc(MR().subRatio || MISAG_DEF.subRatio)} 까지">서브<span class="row small" style="min-height:30px"><input type="checkbox" id="sb-${id}" data-p="${P}.sub" ${p.sub ? 'checked' : ''}>3+3 때 데려감</span></label>` : ''}
+   ${isMisag(t) && !awOf(t, p) ? `<label class="lbl" for="sb-${id}" title="서브 — 2명이서 할 때 3+3 으로 합치는 1인 3체(각성체 2 + 서브 1)에 데려가는 PL 포켓몬. 트레이너마다 ${subMax(t)}체${subMax(t) > 1 ? '(통솔 A 이상 — 나설 때 1체만 고름)' : ''} · 프라이드는 각성체(보조) ${esc(subPrCap(t) || '')} 이하 · PT 기술점은 PL 4체 몫의 ${esc(MR().subRatio || MISAG_DEF.subRatio)} 까지">서브<span class="row small" style="min-height:30px"><input type="checkbox" id="sb-${id}" data-p="${P}.sub" ${p.sub ? 'checked' : ''}>3+3 때 데려감</span></label>` : ''}
    ${
      isMisag(t)
        ? `<label class="lbl" for="aw-${id}">각성체 <span class="faint">미사그 · GM 제작</span><select data-p="${P}.awaken" id="aw-${id}">${[
