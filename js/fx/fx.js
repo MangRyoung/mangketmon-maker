@@ -6835,7 +6835,11 @@ window.OM_FX = (() => {
   }
   /* 다음 기술 필중 · 유턴 (공격 창이 명중 전에 본다) */
   function nextOf(m, q) {
-    return ((m && m.fx && m.fx.mods) || []).filter(e => e.next && e.uses !== 0 && !itemOff(m, e) && nextFit(e, q));
+    return nextAll(m).filter(e => nextFit(e, q));
+  }
+  /* 12-10 망령 「속이기 타이밍 같은 거야 — 다른 기술을 내보내면 효과 사라져」: 거르개(기술 · 필중기 · 대상)와 상관없이 기술을 내보내면 「다음 기술」은 모두 쓴 것 (웹툴 공격 적용이 뗀다) */
+  function nextAll(m) {
+    return ((m && m.fx && m.fx.mods) || []).filter(e => e.next && e.uses !== 0 && !itemOff(m, e));
   }
   /* 11-28: oth = 그 기술의 대상(있으면) — 상대특성 · 상대타입 같은 상대 조건 우선도 (웹툴 순서 열쇠가 고른 대상을 넘긴다) */
   function prioOf(m, mv, oth) {
@@ -9938,6 +9942,7 @@ window.OM_FX = (() => {
     lineChance,
     release,
     nextOf,
+    nextAll,
     scopeKo,
     chanceOf,
     setAb,
