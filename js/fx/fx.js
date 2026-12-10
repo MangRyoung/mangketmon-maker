@@ -249,6 +249,57 @@ window.OM_FX = (() => {
     const L = [].concat((m && m.pots) || [], m && m.excl ? [m.excl] : [], (m && m.exclX) || []);
     return L.some(p => /유대$/.test(String((p && (p.name || p)) || '').replace(/[『』\s]/g, '')));
   }
+  /* 12-10 망령 (라게르타 『언니 속성』): 「아군이 (『유대』를 가진) 「알그룹 : X(♀)」일 때」 — 자신을 뺀 필드 위 같은 편 중 그 알그룹 · 성별(· 유대)인 포켓몬이 살아 있을 때 (xOk 의 aeg) */
+  const ALLY_EGG_RE =
+    /아군이\s*(『\s*유대\s*』\s*(?:를|을)\s*가진\s*)?「\s*알그룹\s*[:：]\s*([^」()（）♂♀]+?)\s*(?:[(（]\s*(♂|♀)\s*[)）])?\s*」\s*일\s*때/;
+  function allyEggOf(cl) {
+    const q = String(cl || '').match(ALLY_EGG_RE);
+    if (!q) return null;
+    const e = q[2]
+      .split(/[,·\/]/)
+      .map(x => x.trim())
+      .filter(Boolean);
+    return { e, g: q[3] || '', bd: q[1] ? 1 : 0 };
+  }
+  /* 「특성 : X」가 발동중 = 그 특성 이름의 조건부 배율(cmults)이 지금 켜져 있다 */
+  function allyEggOn(a, own) {
+    const B0 = RUNB || (((window.OM_APP || {}).ST || {}).state || {}).battle || {};
+    const nq = x => String(x || '').replace(/\s/g, '');
+    const want = a.e.map(nq);
+    const gOf = x => {
+      const g = String((x && x.gender) || '').trim();
+      return g === '♂' || g === '♀' ? g : '무성';
+    };
+    return (
+      !!own &&
+      Object.values(B0.mons || {}).some(
+        x =>
+          x &&
+          x.id !== own.id &&
+          x.entry &&
+          x.hp &&
+          x.hp.cur > 0 &&
+          x.side === own.side &&
+          [].concat(x.egg || []).some(g => want.includes(nq(g))) &&
+          (!a.g || gOf(x) === a.g) &&
+          (!a.bd || bondOf(x))
+      )
+    );
+  }
+  function traitOn(m, tn) {
+    const nq = x =>
+      String(x || '')
+        .replace(/[『』「」\s]/g, '')
+        .replace(/^특성:/, '');
+    const L = ((m && m.fx && m.fx.cmults) || []).filter(e => nq(e.name) === nq(tn));
+    return L.some(e => {
+      try {
+        return dynOk(e, m, null, {}) || !!(e.alt && xOk(e.alt, m, null, {}));
+      } catch (er) {
+        return false;
+      }
+    });
+  }
   /* 12-10: 상태가 새로 걸린 턴 (조건 토큰 상태된턴:X) — 웹툴이 직접 거는 「난동부리기」도 같은 칸에 적는다 */
   function stOnMark(m, en) {
     if (!m) return;
@@ -716,8 +767,9 @@ window.OM_FX = (() => {
             null;
           {
             const rg = cl.match(/「([^」:]+)」\s*지역(?:일|에\s*있을|에서)\s*때/) || cl.match(/「지역\s*:\s*([^」]+)」/);
-            if (rg) {
-              RG = { il: rg[1].trim() };
+            const ae = rg ? null : allyEggOf(cl);
+            if (rg || ae) {
+              RG = rg ? { il: rg[1].trim() } : { aeg: ae };
               if (!kSure && !xOk(RG, cur, null, null)) continue;
             }
           }
@@ -2229,6 +2281,7 @@ window.OM_FX = (() => {
               cx: op.cx || '',
               eg: op.eg || '',
               ed: op.ed ? 1 : 0,
+              offst: op.offst || '',
               df: op.df ? (+op.df === 2 ? 2 : 1) : 0,
               hf: op.hf ? 1 : 0,
               mv: op.mv || [],
@@ -2304,6 +2357,7 @@ window.OM_FX = (() => {
               'obd',
               'sbd',
               'cst',
+              'tron',
               'anm' /* 11-23 상대알그룹 · 상대이름 · 아군이름이 위력 · 완화 · 회피 줄에 붙어도 조용히 버려지던 것 */
             ])
               if (op[k] != null && op[k] !== '' && op[k] !== 0 && !(Array.isArray(op[k]) && !op[k].length))
@@ -5096,6 +5150,7 @@ window.OM_FX = (() => {
     if (e.obd && !bondOf(oth)) return false;
     if (e.sbd && !bondOf(own)) return false;
     if (e.cst && !(hs(own, e.cst) && +((own && own.stOn) || {})[e.cst] === curTurn())) return false;
+    if (e.tron && !traitOn(own, e.tron)) return false;
     if (e.pos && !(q && q.front != null && (e.pos === 'front') === !!q.front)) return false;
     for (const r of e.sc || []) {
       const v = +((own && own.states) || {})[r.st];
@@ -5198,6 +5253,11 @@ window.OM_FX = (() => {
     }
     /* 12-10 망령 (쿨레르보 『유대 끊기』 「『유대』를 가진 상대에게」 · 『근친살검의 격노』 「「난동부리기」 상태가 된 턴」):
       상대유대 · 자신유대 = 『유대』 포텐셜(이름이 「…유대」 — 사랑의 유대 · 영혼의 유대)을 가졌을 때 · 상태된턴:X = 자신이 이번 턴에 그 상태가 되었을 때 (그 턴만) */
+    /* 12-10 망령 (라게르타 『바이키리의 용맹』 「「특성 : 여장부기질」이 발동중일 때」): 특성발동중:X = 자신의 그 특성 조건부 배율이 지금 켜져 있을 때 */
+    if ((m = w.match(/^특성발동중[:：](.+)$/))) {
+      op.tron = m[1].trim();
+      return true;
+    }
     if (w === '상대유대' || w === '자신유대') {
       op[w === '상대유대' ? 'obd' : 'sbd'] = 1;
       return true;
@@ -5689,6 +5749,8 @@ window.OM_FX = (() => {
     if (op.cst) s += ' 상태된턴:' + stKoW(op.cst);
     if (op.obd) s += ' 상대유대';
     if (op.sbd) s += ' 자신유대';
+    if (op.tron) s += ' 특성발동중:' + op.tron;
+    if (op.aeg) s += ' 아군알그룹:' + op.aeg.e.join(',') + (op.aeg.g ? '(' + op.aeg.g + ')' : '') + (op.aeg.bd ? '+유대' : '');
     if (op.oab && op.oab.length) s += ' 상대특성:' + op.oab.join(',');
     if (op.wx && op.wx.length) s += ' 날씨:' + op.wx.join(',');
     if (op.trn) s += ' 필드:' + op.trn;
@@ -5816,7 +5878,8 @@ window.OM_FX = (() => {
     'ait',
     'obd',
     'sbd',
-    'cst'
+    'cst',
+    'tron'
   ];
   /* 11-10 「동안」 효과 (m.fx.whiles): 조건이 맞으면 걸고, 안 맞게 되면 원래대로 — 웹툴이 상태가 바뀔 때마다 whileSync(b) 를 부른다 */
   function whileOne(b, m) {
@@ -6127,6 +6190,7 @@ window.OM_FX = (() => {
         );
       if (e.feg.neg ? has : !has) return false;
     }
+    if (e.aeg && e.aeg.e && e.aeg.e.length && !allyEggOn(e.aeg, own)) return false;
     if (e.il) {
       const s = stageNow();
       const want = String(e.il)
@@ -6810,6 +6874,7 @@ window.OM_FX = (() => {
   }
   /* 쓴 뒤: 횟수 있는 항목을 깎는다 (b 사본의 포켓몬에) */
   function consume(b, names) {
+    const out = [];
     for (const n of names || []) {
       const m = b.mons[n.who];
       if (!m || !m.fx) continue;
@@ -6818,6 +6883,10 @@ window.OM_FX = (() => {
         x => x.key === n.key && (!n.kind || !x.kind || x.kind === n.kind)
       );
       if (!e) continue;
+      if (e.offst && m.states && m.states[e.offst]) {
+        delete m.states[e.offst];
+        out.push(`${m.name} 「${e.name}」 — 「${stKo(e.offst)}」 상태를 해제했다`);
+      }
       if (e.uses > 0) {
         e.uses--;
         if (e.uses === 0) {
@@ -6832,6 +6901,7 @@ window.OM_FX = (() => {
         }
       }
     }
+    return out;
   }
   /* 다음 기술 필중 · 유턴 (공격 창이 명중 전에 본다) */
   function nextOf(m, q) {
@@ -7877,6 +7947,14 @@ window.OM_FX = (() => {
         /* 11-23 관통×1/4 = 「방어」를 뚫고 맞힐 때만 대미지 배율 (명계의 여왕) */ if (has('관통무시')) op.np = 1;
         if (has('급소없음')) op.cx = 'none';
         if (has('견딤')) op.ed = 1;
+        {
+          /* 12-10 망령 (타라스크 『석극룡의 석갑』 「②①의 효과가 발동한 후 「웅크리기」 상태를 해제한다」): 발동후해제:X = 이 완화가 걸린 공격을 받은 뒤 자신의 그 상태를 푼다 */
+          const oi = words.findIndex(w => /^발동후해제[:：].+$/.test(w));
+          if (oi >= 0) {
+            const nm = words.splice(oi, 1)[0].replace(/^발동후해제[:：]/, '');
+            op.offst = stEn(nm) || nm;
+          }
+        }
         if (has('미룸')) op.df = 1;
         if (op.df && has('항상')) op.df = 2;
         /* 11-10 망령 「「이때다!」일 때 저확률로 기술로 받을 대미지를 자신의 행동 이후로 미룬다」: 미룸 항상 = 빈사가 안 돼도 미룬다 */ if (
@@ -9304,6 +9382,7 @@ window.OM_FX = (() => {
           if (op.es) s += ' 상성×' + (op.es === 0.5 ? '1/2' : op.es === 0.25 ? '1/4' : op.es);
           if (op.cx === 'none') s += ' 급소없음';
           if (op.ed) s += ' 견딤';
+          if (op.offst) s += ' 발동후해제:' + stKoW(op.offst);
           if (op.df) s += +op.df === 2 ? ' 미룸 항상' : ' 미룸';
           if (op.hf) s += ' HP가득';
           if (op.eg) s += ' 알그룹:' + op.eg;

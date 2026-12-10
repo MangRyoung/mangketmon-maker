@@ -1412,6 +1412,33 @@ window.MKM_POTLINT = (() => {
       re: /『\s*유대\s*』\s*(?:를|을)\s*가진\s*(?:상대|포켓몬|대상)/,
       fix: L => L.map(l => (['위력', '완화', '추가효과', '회피'].includes(lineHead(l)) && !/상대유대/.test(l) ? l + ' 상대유대' : l))
     },
+    /* 12-10 망령 「클로이 둘 도 자동화 검토」 (라게르타 · 타라스크): 특성 발동중 · 발동한 후 상태 해제 · 상태를 해제하여 · 「X」에 의한 추가 행동 (하나) */
+    {
+      re: /「\s*특성\s*[:：]\s*([^」]+?)\s*」\s*(?:이|가)\s*발동\s*중일\s*때/,
+      fix: (L, q) =>
+        L.map(l => ([...COND_HD, '면역'].includes(lineHead(l)) && !/특성발동중:/.test(l) ? l + ' 특성발동중:' + q[1].replace(/\s/g, '') : l))
+    },
+    {
+      re: /[①-⑩]\s*의\s*효과가\s*발동한\s*(?:후|뒤)\s*「([^」]+)」\s*상태를\s*해제/,
+      fix: (L, q) => L.map(l => (lineHead(l) === '완화' && !/발동후해제:/.test(l) ? l + ' 발동후해제:' + q[1].replace(/\s/g, '') : l))
+    },
+    {
+      re: /「([^」]+)」\s*상태를\s*해제하여/,
+      fix: (L, q) => {
+        const st = q[1].replace(/\s/g, '');
+        if (L.some(l => lineHead(l) === '치유')) return L;
+        const i = L.findIndex(l => !/^조건 /.test(l));
+        const add = [`조건 상태:${st}`, `치유 ${st} 자신`];
+        return i < 0 ? [...L, ...add] : [...L.slice(0, i), ...add, ...L.slice(i)];
+      }
+    },
+    {
+      re: /(?:^|[\/】\s])「([^」]+)」\s*에\s*의한\s*추가\s*행동을\s*얻는다/,
+      fix: (L, q) =>
+        L.some(l => lineHead(l) === '추가행동') || /^(?:변화|물리|특수)기$/.test(q[1].replace(/\s/g, ''))
+          ? L
+          : [...L, `추가행동 ${q[1].replace(/\s/g, '')}`]
+    },
     {
       re: /[①-⑩]\s*의\s*효과가\s*발동했을\s*때\s*「([^」]+)」\s*상태가\s*된다/,
       fix: (L, q) => {
