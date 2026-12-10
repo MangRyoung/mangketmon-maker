@@ -1252,6 +1252,16 @@ window.MKM_POTLINT = (() => {
   const lineHead = l => l.replace(/^(?:[^:\s]+확률|드물게|반드시)\s*:\s*/, '').split(/\s+/)[0];
   const qNames = s => [...String(s).matchAll(/「([^」]+)」/g)].map(x => x[1].replace(/\s/g, ''));
   const RK_KO = '공격|방어|특공|특방|스피드|명중|회피';
+  /* 조건 낱말(상태:X · 상태된턴:X)을 줄 끝에 붙일 수 있는 머리 */
+  const COND_HD = ['위력', '완화', '회피', '배율', '우선도', '추가효과'];
+  /* 「임의의 능력치」를 받는 쪽 (글 → 대상 낱말) */
+  const ANY_RK_TGT = [
+    [/「\s*정면\s*」\s*에게\s*「\s*임의의/, ' 정면'],
+    [/상대\s*전체에게\s*「\s*임의의/, ' 상대전체'],
+    [/같은\s*에리어의\s*아군에게\s*「\s*임의의/, ' 에리어'],
+    [/아군\s*전체에게\s*「\s*임의의/, ' 아군전체'],
+    [/(?:상대|대상)(?:에게|의)\s*「\s*임의의/, ' 상대1체']
+  ];
   const LINE_FIX = [
     { re: /「설치물」에\s*의한\s*비례\s*대미지를\s*받지\s*않는다/, fix: L => L.map(l => (l === '비례무시' ? '비례무시 설치기피해' : l)) },
     {
@@ -1347,6 +1357,67 @@ window.MKM_POTLINT = (() => {
         L.some(l => /^조건 명중/.test(l)) || !L.some(l => /^(?:탈진회복|철거|소지품파괴)/.test(lineHead(l)))
           ? L
           : [`조건 명중 기술:${q[1].replace(/\s/g, '')}`, ...L]
+    },
+    /* 12-10 망령 「추천기 정비」 (쿨레르보 · 애니 오클리 · 특성 트러블메이커 검토): 임의의 능력치 · 상태 조건 · 상태가 된 턴 · 다음 기술(필중 · 유턴) · 유대 · 필중기 거르개 · ①이 발동했을 때 상태 */
+    {
+      re: new RegExp('「\\s*임의의\\s*능력(?:치)?\\s*[:：]\\s*([+\\-−])(\\d)\\s*」'),
+      fix: (L, q, t) => {
+        if (L.some(l => /^선택/.test(l) || lineHead(l) === '랭크')) return L;
+        const tg = (ANY_RK_TGT.find(([re]) => re.test(t)) || ['', ''])[1];
+        const v = (q[1] === '+' ? '+' : '-') + q[2];
+        return [...L, '선택:', ...STATS_W.slice(0, 5).map(k => `- ${k} → 랭크${tg} ${k}${v}`)];
+      }
+    },
+    {
+      re: /(^|[^가-힣])「([^」]+)」\s*상태가\s*된\s*턴/,
+      fix: (L, q) => L.map(l => (COND_HD.includes(lineHead(l)) && !/상태된턴:/.test(l) ? l + ' 상태된턴:' + q[2].replace(/\s/g, '') : l))
+    },
+    {
+      re: /(?:^|[\/】\n]\s*)「([^」]+)」\s*상태일\s*때/,
+      fix: (L, q) => {
+        const st = q[1].replace(/\s/g, '');
+        if (/[:：]/.test(st) || L.some(l => /상태[:：]|상태된턴|동안|있는한/.test(l))) return L;
+        const out = L.map(l => (COND_HD.includes(lineHead(l)) ? l + ' 상태:' + st : l));
+        return out.some(l => COND_HD.includes(lineHead(l))) || !out.length ? out : ['조건 상태:' + st, ...out];
+      }
+    },
+    {
+      re: /(대상|「\s*정면\s*」|정면)에게\s*다음(?:에)?\s*내보내는\s*「([^」]+)」\s*(?:이|가)\s*필중/,
+      fix: (L, q) =>
+        L.some(l => lineHead(l) === '다음기술')
+          ? L
+          : [...L, `다음기술 필중 기술:${q[2].replace(/\s/g, '')} 대상:${/정면/.test(q[1]) ? '정면' : '대상'}`]
+    },
+    {
+      re: /다음(?:에)?\s*내보내는\s*「([^」]+)」\s*(?:이|가)\s*필중/,
+      fix: (L, q) => (L.some(l => lineHead(l) === '다음기술') ? L : [...L, `다음기술 필중 기술:${q[1].replace(/\s/g, '')}`])
+    },
+    {
+      re: /내보내는\s*(「\s*필중기\s*」|「[^」]+」|기술)\s*에\s*「\s*유턴\s*」\s*효과를\s*부여/,
+      fix: (L, q) => {
+        if (L.some(l => lineHead(l) === '다음기술')) return L;
+        const w = q[1].replace(/[「」\s]/g, '');
+        return [...L, '다음기술 유턴' + (w === '필중기' ? ' 필중기' : w !== '기술' ? ' 기술:' + w : '')];
+      }
+    },
+    {
+      re: /「\s*필중기\s*」\s*(?:이|가)\s*기술의\s*대상을\s*변경하는\s*효과를\s*무시/,
+      fix: L => L.map(l => (lineHead(l) === '끌어오기무시' && !/\s필중기/.test(l) ? l + ' 필중기' : l))
+    },
+    {
+      re: /「([^」]+)」\s*의\s*추가\s*효과가\s*반드시\s*발동/,
+      fix: (L, q) => (L.some(l => lineHead(l) === '추가효과') ? L : [...L, `추가효과 반드시 기술:${q[1].replace(/\s/g, '')}`])
+    },
+    {
+      re: /『\s*유대\s*』\s*(?:를|을)\s*가진\s*(?:상대|포켓몬|대상)/,
+      fix: L => L.map(l => (['위력', '완화', '추가효과', '회피'].includes(lineHead(l)) && !/상대유대/.test(l) ? l + ' 상대유대' : l))
+    },
+    {
+      re: /[①-⑩]\s*의\s*효과가\s*발동했을\s*때\s*「([^」]+)」\s*상태가\s*된다/,
+      fix: (L, q) => {
+        const st = q[1].replace(/\s/g, '');
+        return L.some(l => new RegExp('^상태 ' + st + '(?:\\s|$)').test(l)) ? L : [...L, `상태 ${st} 자신`];
+      }
     },
     { re: /강화\)?\s*를\s*무시|강화를\s*무시/, fix: (L, q, t) => L.map(l => (lineHead(l) === '강화무시' ? boostWords(l, t) : l)) },
     { re: /『[^』]+』/, fix: (L, q, t) => L.map(l => roleWords(l, t)) }

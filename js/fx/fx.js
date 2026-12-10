@@ -244,6 +244,16 @@ window.OM_FX = (() => {
     }
   ];
   /* 11-06 망령: 「독」을 조건·치유·면역으로 쓰면 「맹독」도 포함 (「맹독」 지정은 맹독만) */
+  /* 12-10 망령 (쿨레르보 『정을 베는 죄악』 · 『유대 끊기』): 『유대』를 가진 포켓몬 = 포텐셜 · 전용 이름이 「…유대」(사랑의 유대 · 영혼의 유대) */
+  function bondOf(m) {
+    const L = [].concat((m && m.pots) || [], m && m.excl ? [m.excl] : [], (m && m.exclX) || []);
+    return L.some(p => /유대$/.test(String((p && (p.name || p)) || '').replace(/[『』\s]/g, '')));
+  }
+  /* 12-10: 상태가 새로 걸린 턴 (조건 토큰 상태된턴:X) — 웹툴이 직접 거는 「난동부리기」도 같은 칸에 적는다 */
+  function stOnMark(m, en) {
+    if (!m) return;
+    m.stOn = Object.assign({}, m.stOn || {}, { [en]: curTurn() });
+  }
   const hasSt = (m, k) => {
     const s = (m && m.states) || {};
     if (k === '이상' || k === '상태이상') return ABN.some(x => !!s[x]);
@@ -436,7 +446,7 @@ window.OM_FX = (() => {
       case 'redirect':
         return `${f || '단일 대상 기술'}의 대상을 자신으로`;
       case 'noredirect':
-        return `${f ? f + '의 ' : ''}기술의 대상을 바꾸는 효과(끌어오기 · 날따름)를 무시`;
+        return `${f ? f + '의 ' : ''}${e.sure ? '필중기의 ' : ''}기술의 대상을 바꾸는 효과(끌어오기 · 날따름)를 무시`;
       case 'bounce': {
         const f2 = [e.types && e.types.length ? tyK(e.types) : '', e.tg && e.tg.length ? '「' + e.tg.join('」「') + '」' : '']
           .filter(Boolean)
@@ -2291,6 +2301,9 @@ window.OM_FX = (() => {
               'oeg',
               'onm',
               'syn',
+              'obd',
+              'sbd',
+              'cst',
               'anm' /* 11-23 상대알그룹 · 상대이름 · 아군이름이 위력 · 완화 · 회피 줄에 붙어도 조용히 버려지던 것 */
             ])
               if (op[k] != null && op[k] !== '' && op[k] !== 0 && !(Array.isArray(op[k]) && !op[k].length))
@@ -3714,6 +3727,15 @@ window.OM_FX = (() => {
               sure: op.sure ? 1 : 0,
               uturn: op.uturn ? 1 : 0
             };
+            if (op.nmv && op.nmv.length) e.nmv = op.nmv.slice();
+            if (op.nsk) e.nsk = 1;
+            if (op.non) {
+              const on = (await targets(b, self, op.non, ctx))[0];
+              if (on) {
+                e.ntg = on.id;
+                e.ntgN = on.name;
+              }
+            }
             if (op.pp) e.pp = 1;
             if (op.pb) e.pb = 1;
             if (op.bc) e.bc = 1;
@@ -3727,7 +3749,7 @@ window.OM_FX = (() => {
               m.flags.pursuit = true;
               m.flags.pursuitBy = name;
             }
-            L.push(`${m.name} 다음 기술에 ${nextDesc(op)}`);
+            L.push(`${m.name} 다음 기술에 ${nextDesc(Object.assign({}, op, { ntgN: e.ntgN }))}`);
           }
           break;
         }
@@ -3772,7 +3794,44 @@ window.OM_FX = (() => {
     if (op.hoi) p.push('포켓몬 【방호】 무시');
     if (op.hot) p.push('트레이너 【방호】 무시');
     if (op.hoa) p.push('특성 【방호】 무시');
-    return p.join(' · ') || '(없음)';
+    const f = nextFilterTxt(op);
+    return (p.join(' · ') || '(없음)') + (f ? ' — ' + f : '');
+  }
+  /* 12-10 망령 (애니 오클리 『버펄로 빌의 명사수』 「대상에게 다음 내보내는 「크로스플레임」이 필중한다」 · 『곡예 사격』 「이번 턴 내보내는 「필중기」에 「유턴」 효과를 부여한다」):
+    다음기술 거르개 — 기술:X(그 기술일 때만) · 필중기(필중기일 때만) · 대상:정면(걸 때의 그 상대에게 쓸 때만). 맞지 않는 기술에는 걸리지도 소모되지도 않는다 */
+  function nextFilterWords(words) {
+    const nf = {};
+    for (let i = words.length - 1; i >= 0; i--) {
+      const w = words[i];
+      let m;
+      if ((m = w.match(/^기술[:：](.+)$/)))
+        nf.nmv = m[1]
+          .split(/[,·]/)
+          .map(x => x.trim())
+          .filter(Boolean);
+      else if (w === '필중기') nf.nsk = 1;
+      else if ((m = w.match(/^대상[:：](.+)$/))) nf.non = KO_TGT[m[1].replace(/\s/g, '')] || m[1].trim();
+      else continue;
+      words.splice(i, 1);
+    }
+    return nf;
+  }
+  function nextFilterTxt(e) {
+    const p = [];
+    if (e.nmv && e.nmv.length) p.push('「' + e.nmv.join('」「') + '」');
+    if (e.nsk) p.push('필중기');
+    if (e.ntgN || e.non) p.push((e.ntgN || TGT_KO[e.non] || e.non) + '에게');
+    return p.length ? p.join(' · ') + '일 때만' : '';
+  }
+  /* q = { mv: 기술 이름, sure: 필중기인가, tgts: [맞는 포켓몬 id] } — 거르개가 있는 「다음 기술」은 q 가 없으면 걸지 않는다 */
+  function nextFit(e, q) {
+    if (!(e.nmv && e.nmv.length) && !e.nsk && !e.ntg) return true;
+    if (!q) return false;
+    const nq = x => String(x || '').replace(/\s/g, '');
+    if (e.nmv && e.nmv.length && !e.nmv.map(nq).includes(nq(q.mv))) return false;
+    if (e.nsk && !q.sure) return false;
+    if (e.ntg && !(q.tgts || []).includes(e.ntg)) return false;
+    return true;
   }
   /* 확률 굴림 (10-23 망령): 기본 % + 포켓몬의 확률 보정(「확률 +20」 · 「확률 반드시」) + 발동 때 손으로 고친 값(ctx.pSet · ctx.pAdd · ctx.pSure) */
   function rollP(self, base, ctx) {
@@ -4560,6 +4619,7 @@ window.OM_FX = (() => {
       m.bindFrom = self.id;
     }
     if ((en === 'LockOn' || en === 'Gaze') && self && self.id !== m.id) m.lockFrom = self.id; /* ⑰ 건 포켓몬의 기술만 필중 */
+    if (!m.states[en]) stOnMark(m, en);
     m.states[en] = c;
     /* 11-23 특성 싱크로: 상대에 의해 화상 · 독 · 마비가 되면 건 쪽도 같은 상태로 */ if (
       self &&
@@ -5033,6 +5093,9 @@ window.OM_FX = (() => {
     const stateOk = (m, want) => (String(want)[0] === '!' ? !hs(m, String(want).slice(1)) : hs(m, want));
     if (e.cs && !stateOk(own, e.cs)) return false;
     if (e.os && !stateOk(oth, e.os)) return false;
+    if (e.obd && !bondOf(oth)) return false;
+    if (e.sbd && !bondOf(own)) return false;
+    if (e.cst && !(hs(own, e.cst) && +((own && own.stOn) || {})[e.cst] === curTurn())) return false;
     if (e.pos && !(q && q.front != null && (e.pos === 'front') === !!q.front)) return false;
     for (const r of e.sc || []) {
       const v = +((own && own.states) || {})[r.st];
@@ -5131,6 +5194,16 @@ window.OM_FX = (() => {
        같은 칸(cs · os)에 「!」를 앞에 붙여 담는다 — dynOk 의 stateOk 가 뒤집어 읽는다 (다키야샤히메 『백골야행』이 백귀야행의 2배와 겹치지 않게) */
     if ((m = w.match(/^(상대)?상태아님[:：](.+)$/))) {
       op[m[1] ? 'os' : 'cs'] = '!' + (stEn(m[2]) || m[2]);
+      return true;
+    }
+    /* 12-10 망령 (쿨레르보 『유대 끊기』 「『유대』를 가진 상대에게」 · 『근친살검의 격노』 「「난동부리기」 상태가 된 턴」):
+      상대유대 · 자신유대 = 『유대』 포텐셜(이름이 「…유대」 — 사랑의 유대 · 영혼의 유대)을 가졌을 때 · 상태된턴:X = 자신이 이번 턴에 그 상태가 되었을 때 (그 턴만) */
+    if (w === '상대유대' || w === '자신유대') {
+      op[w === '상대유대' ? 'obd' : 'sbd'] = 1;
+      return true;
+    }
+    if ((m = w.match(/^상태된턴[:：](.+)$/))) {
+      op.cst = stEn(m[1].trim()) || m[1].trim();
       return true;
     }
     /* 11-23 밤 감우 259 망령 「「죽음의카운트 : 2」일 때 「섀도」 기술이 「상성 : 1배」가 된다 — 이쪽도」: 상태턴:죽음의카운트=2 (≤ · ≥ 도) = 자신의 그 상태 남은 턴(카운트)이 그 값일 때 */
@@ -5613,6 +5686,9 @@ window.OM_FX = (() => {
     if (op.cs) s += stateWord('상태', op.cs);
     for (const r of op.sc || []) s += ' 상태턴:' + stKoW(r.st) + (r.o === 'eq' ? '=' : r.o === 'le' ? '≤' : '≥') + r.v;
     if (op.os) s += stateWord('상대상태', op.os);
+    if (op.cst) s += ' 상태된턴:' + stKoW(op.cst);
+    if (op.obd) s += ' 상대유대';
+    if (op.sbd) s += ' 자신유대';
     if (op.oab && op.oab.length) s += ' 상대특성:' + op.oab.join(',');
     if (op.wx && op.wx.length) s += ' 날씨:' + op.wx.join(',');
     if (op.trn) s += ' 필드:' + op.trn;
@@ -5737,7 +5813,10 @@ window.OM_FX = (() => {
     'og',
     'stp',
     'pit',
-    'ait'
+    'ait',
+    'obd',
+    'sbd',
+    'cst'
   ];
   /* 11-10 「동안」 효과 (m.fx.whiles): 조건이 맞으면 걸고, 안 맞게 되면 원래대로 — 웹툴이 상태가 바뀔 때마다 whileSync(b) 를 부른다 */
   function whileOne(b, m) {
@@ -6755,9 +6834,8 @@ window.OM_FX = (() => {
     }
   }
   /* 다음 기술 필중 · 유턴 (공격 창이 명중 전에 본다) */
-  function nextOf(m) {
-    const t = curTurn();
-    return ((m && m.fx && m.fx.mods) || []).filter(e => e.next && e.uses !== 0 && !itemOff(m, e));
+  function nextOf(m, q) {
+    return ((m && m.fx && m.fx.mods) || []).filter(e => e.next && e.uses !== 0 && !itemOff(m, e) && nextFit(e, q));
   }
   /* 11-28: oth = 그 기술의 대상(있으면) — 상대특성 · 상대타입 같은 상대 조건 우선도 (웹툴 순서 열쇠가 고른 대상을 넘긴다) */
   function prioOf(m, mv, oth) {
@@ -8305,8 +8383,9 @@ window.OM_FX = (() => {
       case '다음기술':
       case '다음': {
         has('기술');
+        const nf = nextFilterWords(words);
         const tgt = tgtOf(words) || 'self';
-        const op = { k: 'next', tgt };
+        const op = Object.assign({ k: 'next', tgt }, nf);
         if (has('필중')) op.sure = 1;
         if (has('유턴')) op.uturn = 1;
         if (has('추격')) op.pursuit = 1;
@@ -8693,14 +8772,18 @@ window.OM_FX = (() => {
         for (let i = words.length - 1; i >= 0; i--) if (condTok(words[i], op)) words.splice(i, 1);
         return op;
       }
+      /* 12-10 망령 (애니 오클리 『정밀 사격』 「이번 턴 내보내는 「필중기」가 …」): 끌어오기무시 … 필중기 = 필중기에만 */
       case '끌어오기무시':
-        return {
-          k: 'sp',
-          sp: 'noredirect',
-          types: types(),
-          tg: tagW(),
-          cat: has('변화기') ? '변화' : has('물리') ? '물리' : has('특수') ? '특수' : ''
-        };
+        return Object.assign(
+          {
+            k: 'sp',
+            sp: 'noredirect',
+            types: types(),
+            tg: tagW(),
+            cat: has('변화기') ? '변화' : has('물리') ? '물리' : has('특수') ? '특수' : ''
+          },
+          has('필중기') ? { sure: 1 } : {}
+        );
       case '끌어오기':
         return {
           k: 'sp',
@@ -9580,7 +9663,10 @@ window.OM_FX = (() => {
               (op.bc ? ' 분류최대' : '') +
               (op.hoi ? ' 방호무시' : '') +
               (op.hot ? ' 트레이너방호무시' : '') +
-              (op.hoa ? ' 특성방호무시' : '')
+              (op.hoa ? ' 특성방호무시' : '') +
+              (op.nmv && op.nmv.length ? ' 기술:' + op.nmv.join(',') : '') +
+              (op.nsk ? ' 필중기' : '') +
+              (op.non ? ' 대상:' + (Object.keys(KO_TGT).find(k => KO_TGT[k] === op.non) || op.non) : '')
           );
           break;
         case 'raid':
@@ -9672,7 +9758,7 @@ window.OM_FX = (() => {
                   (op.thisTurn ? ' 이번턴' : ''),
                 secimm: () => '추가효과면역' + T + G + condStr(op) + pmS(op),
                 redirect: () => '끌어오기' + T + G + (op.cat ? ' ' + (op.cat === '변화' ? '변화기' : op.cat) : ''),
-                noredirect: () => '끌어오기무시' + T + G + (op.cat ? ' ' + (op.cat === '변화' ? '변화기' : op.cat) : ''),
+                noredirect: () => '끌어오기무시' + T + G + (op.cat ? ' ' + (op.cat === '변화' ? '변화기' : op.cat) : '') + (op.sure ? ' 필중기' : ''),
                 bounce: () =>
                   '반사' +
                   (op.cat === '변화' || (!op.cat && !T && !G) ? ' 변화기' : op.cat ? ' ' + op.cat : '') +
@@ -9862,6 +9948,8 @@ window.OM_FX = (() => {
     rm,
     rmAll,
     autoOf,
+    bondOf,
+    stOnMark,
     run,
     attackMods,
     nullOf,
