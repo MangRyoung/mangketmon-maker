@@ -5185,15 +5185,11 @@ window.OM_FX = (() => {
     }
     if (e.al && !(own && oth && own.id !== oth.id && own.side && own.side === oth.side)) return false;
     if (e.foe && !(own && oth && own.id !== oth.id && own.side !== oth.side)) return false;
+    /* 12-11 망령 「카렌 고유로 정답 맞췄는데 C+3 자동으로 적용 안된」(『목숨을 바친 맹세』 ② 「선언한 기술을 내보낸 포켓몬에게」): 지정한 기술을 이번 턴 내보냈으면 됐다 —
+       그 기술의 대상이 나(own)였는지는 보지 않는다 (전엔 「나에게 내보낸 상대」만 받아, 다른 포켓몬을 친 『신속』에 C+3 가 안 붙었다) */
     if (e.dmv) {
       const lm = oth && oth.lastMove;
-      if (
-        typeof e.dmv !== 'string' ||
-        !lm ||
-        String(lm.name || '').replace(/\s/g, '') !== e.dmv.replace(/\s/g, '') ||
-        +lm.turn !== curTurnB() ||
-        !(lm.tg || []).includes(own && own.id)
-      )
+      if (typeof e.dmv !== 'string' || !lm || String(lm.name || '').replace(/\s/g, '') !== e.dmv.replace(/\s/g, '') || +lm.turn !== curTurnB())
         return false;
     }
     return xOk(e, own, oth, q);
@@ -5322,7 +5318,7 @@ window.OM_FX = (() => {
       op.al = 1;
       return true;
     }
-    /* 11-09 감우 57 (망령 「기술 지정」 — 카렌 『죽음을 각오한 저항』): 상대공격 = 다른 편이 친 것만 · 지정기술 = 선행 입력 때 고른 기술(기술지정 줄)을 이번 턴 나에게 내보낸 상대에게만 */
+    /* 11-09 감우 57 (망령 「기술 지정」 — 카렌 『죽음을 각오한 저항』): 상대공격 = 다른 편이 친 것만 · 지정기술 = 선행 입력 때 고른 기술(기술지정 줄)을 이번 턴 내보낸 상대에게만 (12-11: 대상이 누구였든) */
     if (w === '상대공격') {
       op.foe = 1;
       return true;
