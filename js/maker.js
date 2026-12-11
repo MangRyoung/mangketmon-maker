@@ -11381,10 +11381,11 @@ function pngOpts(el, bg, t, p) {
    세션 노트 cardshot.js · 웹툴 sheet_ui.js OM_PNGLIGHT 와 같은 식. PNG 를 찍는 네 곳은 모두 pngShot 으로 */
 const pngLightTheme = () => document.documentElement.hasAttribute('data-lt');
 /* 12-11 21:18 망령 「제작기 화이트 모드의 이미지에선 아직도 반전술식」: 틀(pngFrame)이 바깥 칸에 inline background 를 넣으면
-   vtheme.css 의 「뒤집힌 칸 안쪽은 filter:none」 규칙에 걸려 복제본에서는 그림 칸의 invert 가 사라진다 — 그래서 틀을 씌우기 전에 고르고(pngInverted), 자리는 틀 뒤에 잰다 */
+   vtheme.css 의 「뒤집힌 칸 안쪽은 filter:none」 규칙에 걸려 복제본에서는 그림 칸의 invert 가 사라진다 — 그래서 틀을 씌우기 전에 고르고(pngInverted), 자리는 틀 뒤에 잰다.
+   html2canvas 가 ::before · ::after 를 옮겨 만든 칸(html2canvaspseudoelement)은 inline 스타일 때문에 화면에 없던 invert 가 붙으므로 뺀다 */
 function pngInverted(cd, cw) {
   const view = cd.defaultView;
-  return [...cw.querySelectorAll('*')].filter(node => /invert/.test(view.getComputedStyle(node).filter));
+  return [...cw.querySelectorAll('*')].filter(node => !/pseudoelement/i.test(node.tagName) && /invert/.test(view.getComputedStyle(node).filter));
 }
 function pngKeepBoxes(cw, nodes) {
   const base = cw.getBoundingClientRect();
