@@ -1204,13 +1204,15 @@ function pngOpts(el, bg, t, p) {
    되뒤집어 보이던 그림 칸(초상 등 — 계산된 filter 에 invert 가 있는 것)은 찍힌 그대로 다시 덮는다. 그 칸의 자리는 틀 · 펼침까지 끝난 복제본에서 잰다(pngKeepBoxes).
    세션 노트 cardshot.js · 웹툴 sheet_ui.js OM_PNGLIGHT 와 같은 식. PNG 를 찍는 네 곳은 모두 pngShot 으로 */
 const pngLightTheme = () => document.documentElement.hasAttribute('data-lt');
-function pngKeepBoxes(cd, cw) {
+/* 12-11 21:18 망령 「제작기 화이트 모드의 이미지에선 아직도 반전술식」: 틀(pngFrame)이 바깥 칸에 inline background 를 넣으면
+   vtheme.css 의 「뒤집힌 칸 안쪽은 filter:none」 규칙에 걸려 복제본에서는 그림 칸의 invert 가 사라진다 — 그래서 틀을 씌우기 전에 고르고(pngInverted), 자리는 틀 뒤에 잰다 */
+function pngInverted(cd, cw) {
   const view = cd.defaultView;
+  return [...cw.querySelectorAll('*')].filter(node => /invert/.test(view.getComputedStyle(node).filter));
+}
+function pngKeepBoxes(cw, nodes) {
   const base = cw.getBoundingClientRect();
-  return [...cw.querySelectorAll('*')]
-    .filter(node => /invert/.test(view.getComputedStyle(node).filter))
-    .map(node => node.getBoundingClientRect())
-    .map(box => [box.left - base.left, box.top - base.top, box.width, box.height]);
+  return nodes.map(node => node.getBoundingClientRect()).map(box => [box.left - base.left, box.top - base.top, box.width, box.height]);
 }
 function pngFlip(shot, boxes, scale) {
   const out = document.createElement('canvas');
@@ -1240,8 +1242,9 @@ async function pngShot(el, bg, t, p) {
   const keep = [];
   const frame = opts.onclone;
   opts.onclone = (cd, cw) => {
+    const inverted = pngLightTheme() ? pngInverted(cd, cw) : [];
     frame(cd, cw);
-    if (pngLightTheme()) keep.push(...pngKeepBoxes(cd, cw));
+    keep.push(...pngKeepBoxes(cw, inverted));
   };
   const shot = await window.html2canvas(el.parentNode, opts);
   return pngLightTheme() ? pngFlip(shot, keep, opts.scale) : shot;
