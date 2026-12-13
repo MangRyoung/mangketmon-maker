@@ -3984,6 +3984,7 @@ function sessionPoke(t, p, types) {
     image: safeImg(p.image) && p.image.length < 60000 ? p.image : '',
     stands: standsFix(p.stands),
     standActive: +p.standActive || 0,
+    np: p.np || '',
     copy: copyText(t, p)
   };
 }
@@ -4353,6 +4354,7 @@ function newPoke() {
     image: '',
     stands: [],
     standActive: 0,
+    np: '',
     partner: false,
     awaken: '',
     auto: {},
@@ -4380,6 +4382,7 @@ function fixP(p) {
   }
   p.image = safeImg(p.image);
   p.stands = standsFix(p.stands);
+  p.np = /^https?:\/\//.test(String(p.np || '')) ? String(p.np) : '';
   p.fields = fieldsFix(p.fields);
   if (!(+p.standActive >= 0) || +p.standActive >= p.stands.length) p.standActive = 0;
   p.potKind = p.potKind.map(k => (k ? normKind(k) : ''));
@@ -13309,6 +13312,7 @@ function baseTab(t, ti, p, pi, P) {
    <div style="display:flex;flex-direction:column;gap:6px;min-width:0"><div class="row"><label class="btn sm" for="pimg-${id}" tabindex="0" role="button" data-kbd>이미지 삽입</label><input type="file" id="pimg-${id}" accept="image/*" data-pimg="${ti}.${pi}" hidden><button type="button" class="btn sm ghost" data-act="pimgCut" data-i="${ti}" data-j="${pi}" title="포트레이트 따기를 열어 자른 뒤 넣는다">✂ 자르기</button>${p.image ? `<button class="btn sm ghost" data-act="noPimg" data-i="${ti}" data-j="${pi}">제거</button>` : ''}</div>
    <button class="btn sm" data-act="pickOld" data-i="${ti}" data-j="${pi}" title="시트 「올드 타입 일람」의 타입·특성·알그룹·종족치를 채웁니다">올드 타입 일람에서 자동 입력</button></div></div>
   ${pStandsHtml(p, ti, pi)}
+  ${pNobleHtml(p, ti, pi)}
   <div class="fgrid">
    <label class="lbl" for="nm-${id}" style="grid-column:span 2">이름 <span class="faint">종</span>${inp(P + '.name', p.name, { id: 'nm-' + id })}</label>
    <label class="lbl" for="nk-${id}" style="grid-column:span 2">별명 <span class="faint" title="종 이름과 따로 붙이는 이름 — 노트 · 웹툴에도 이 이름으로 보여요">비우면 종 이름</span>${inp(P + '.nick', p.nick || '', { id: 'nk-' + id })}</label>
@@ -14052,6 +14056,7 @@ $('#v-char').addEventListener('change', e => {
     return;
   }
   if (stChange(el)) return;
+  if (npChange(el)) return;
   if (el.dataset.ivs) {
     const [a, b, k] = el.dataset.ivs.split('.').map(Number);
     const t = S.trainers[a];
@@ -14495,6 +14500,41 @@ document.addEventListener('mouseover', e => {
 /* 포켓몬 스탠딩 (오레마스 무대 · RP 에서 포켓몬이 말할 때) — 트레이너와 같은 모양 */
 function pStandsHtml(p, ti, pi) {
   return `<div class="pstands"><div class="row" style="gap:6px;align-items:baseline"><b class="small">스탠딩</b><span class="small muted">오레마스 무대용 · 투명 PNG 그대로 · 없으면 위 이미지로 선다</span></div>${standsHtml(p, 'p:' + ti + '.' + pi)}</div>`;
+}
+/* 12-13 망령 「제작기에서도 보구 컷씬 — 웹툴과 서로 연동」: 포켓몬 보구 일러스트(p.np = 그림 주소) 한 칸. 가로 그림(예시 1216×832).
+   오레마스가 시트를 읽어 갈 때 방 포켓몬의 np 로 따라가고, 채팅 「/보구 이름」 이 이 그림을 띄운다. 보구 이름은 이 포켓몬의 전용 포텐셜 이름 */
+function pNobleHtml(p, ti, pi) {
+  const ex =
+    p.excl && p.excl.name && p.excl.name !== '전용 포텐셜'
+      ? `『${esc(String(p.excl.name).replace(/『|』/g, ''))}』`
+      : '전용 포텐셜이 없으면 「보구 해방」';
+  const pic = p.np ? `<img src="${esc(p.np)}" alt="보구 일러스트" loading="lazy">` : '<span class="small muted">아직 없음</span>';
+  return `<div class="pnoble"><div class="row" style="gap:6px;align-items:baseline"><b class="small">⚔ 보구 일러스트</b><span class="small muted">오레마스 <code>/보구 ${esc(p.nick || p.name || '이름')}</code> · 가로 그림 (예: 1216×832) · 이름: ${ex}</span></div>
+  <div class="row" style="gap:8px;align-items:center;margin-top:6px"><div class="pnoblep">${pic}</div><div class="row" style="gap:4px"><label class="btn sm" tabindex="0" role="button" data-kbd>${p.np ? '교체' : '그림 올리기'}<input type="file" accept="image/png,image/webp,image/gif,image/jpeg" data-npfile="${ti}.${pi}" hidden></label>${p.np ? `<button type="button" class="btn sm ghost danger" data-act="npDel" data-i="${ti}" data-j="${pi}">지우기</button>` : ''}</div></div></div>`;
+}
+/* 보구 일러스트 파일 고르기 — 처리했으면 true. 스탠딩과 같은 공유 저장소(버킷 oremas)에 올린다 */
+function npChange(el) {
+  if (!el.dataset.npfile) return false;
+  const [a, b] = el.dataset.npfile.split('.').map(Number);
+  const t = S.trainers[a];
+  const p = t && t.pokemon[b];
+  const f = el.files[0];
+  el.value = '';
+  if (!p || !f) return true;
+  if (!/^image\//.test(f.type) || f.size > 5 * 1024 * 1024) {
+    toast('5MB 이하 그림 파일만');
+    return true;
+  }
+  toast('올리는 중…');
+  putImg(`np/${p.id}_${Date.now().toString(36)}`, f)
+    .then(u => {
+      p.np = u;
+      save();
+      refreshTrainer(t);
+      toast('보구 일러스트를 넣었습니다');
+    })
+    .catch(er => toast('올리지 못했습니다: ' + er.message));
+  return true;
 }
 /* 스탠딩 편집 (트레이너·포켓몬 공통): 카드에서 라벨·보정·모양을 바로 고치고, 그림 여러 장·폴더째 끌어 놓아 한 번에 올린다 (파일 이름 = 라벨, 같은 라벨은 그림만 교체) */
 function standsHtml(o, key, full) {
@@ -15587,6 +15627,12 @@ $('#v-char').addEventListener('click', async e => {
     case 'noPimg':
       P.image = '';
       rf();
+      break;
+    case 'npDel':
+      if (P && (await ask('보구 일러스트를 지울까요?', '삭제'))) {
+        P.np = '';
+        rf();
+      }
       break;
     case 'pimgCut':
       cutImage('포켓몬 그림', P && P.image, f => setPokeImg(+b.dataset.i, +b.dataset.j, f));

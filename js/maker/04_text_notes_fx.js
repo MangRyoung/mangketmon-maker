@@ -289,6 +289,7 @@ function sessionPoke(t, p, types) {
     image: safeImg(p.image) && p.image.length < 60000 ? p.image : '',
     stands: standsFix(p.stands),
     standActive: +p.standActive || 0,
+    np: p.np || '',
     copy: copyText(t, p)
   };
 }

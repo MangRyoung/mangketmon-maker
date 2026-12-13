@@ -3133,6 +3133,7 @@ function baseTab(t, ti, p, pi, P) {
    <div style="display:flex;flex-direction:column;gap:6px;min-width:0"><div class="row"><label class="btn sm" for="pimg-${id}" tabindex="0" role="button" data-kbd>이미지 삽입</label><input type="file" id="pimg-${id}" accept="image/*" data-pimg="${ti}.${pi}" hidden><button type="button" class="btn sm ghost" data-act="pimgCut" data-i="${ti}" data-j="${pi}" title="포트레이트 따기를 열어 자른 뒤 넣는다">✂ 자르기</button>${p.image ? `<button class="btn sm ghost" data-act="noPimg" data-i="${ti}" data-j="${pi}">제거</button>` : ''}</div>
    <button class="btn sm" data-act="pickOld" data-i="${ti}" data-j="${pi}" title="시트 「올드 타입 일람」의 타입·특성·알그룹·종족치를 채웁니다">올드 타입 일람에서 자동 입력</button></div></div>
   ${pStandsHtml(p, ti, pi)}
+  ${pNobleHtml(p, ti, pi)}
   <div class="fgrid">
    <label class="lbl" for="nm-${id}" style="grid-column:span 2">이름 <span class="faint">종</span>${inp(P + '.name', p.name, { id: 'nm-' + id })}</label>
    <label class="lbl" for="nk-${id}" style="grid-column:span 2">별명 <span class="faint" title="종 이름과 따로 붙이는 이름 — 노트 · 웹툴에도 이 이름으로 보여요">비우면 종 이름</span>${inp(P + '.nick', p.nick || '', { id: 'nk-' + id })}</label>
