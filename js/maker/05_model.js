@@ -31,6 +31,7 @@ function newPoke() {
     image: '',
     stands: [],
     standActive: 0,
+    np: '',
     partner: false,
     awaken: '',
     auto: {},
@@ -58,6 +59,7 @@ function fixP(p) {
   }
   p.image = safeImg(p.image);
   p.stands = standsFix(p.stands);
+  p.np = /^https?:\/\//.test(String(p.np || '')) ? String(p.np) : '';
   p.fields = fieldsFix(p.fields);
   if (!(+p.standActive >= 0) || +p.standActive >= p.stands.length) p.standActive = 0;
   p.potKind = p.potKind.map(k => (k ? normKind(k) : ''));
