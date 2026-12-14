@@ -3737,12 +3737,6 @@ function moveLine(name, r) {
 /* 전용 포텐셜: 기본 칸(excl) + 추가 칸(exclX). 채워진 것만 */
 const exclAll = p => [p.excl, ...(p.exclX || [])].filter(x => x && x.name && x.name !== '전용 포텐셜');
 /* 11-25 망령 「고유나 전용 타입별 색으로 꾸밀 수 있게」: 전용은 x.ty(타입 이름) → 그 타입 색, 고유는 꾸미기 창에서 타입 색을 골라 u.color 에 넣는다 */
-const tyOpts = sel =>
-  S.db.types
-    .map(x => x[0])
-    .filter(x => x && x !== '-')
-    .map(x => `<option value="${esc(x)}" ${x === sel ? 'selected' : ''}>${esc(x)}</option>`)
-    .join('');
 function copyText(t, p) {
   const basic =
     [p.name, lv(t, p), p.t1, p.t2, p.t3, p.tera, p.ability, ...p.base, ...(p.ev || Array(6).fill('')), prideOf(p), p.egg1, p.egg2]
@@ -4043,7 +4037,7 @@ function loadFx() {
   const one = src =>
     new Promise((res, rej) => {
       const s = document.createElement('script');
-      s.src = FX_SRC + src + '?v=202612141730cl';
+      s.src = FX_SRC + src + '?v=202612141800dx';
       s.onload = () => res();
       s.onerror = () => rej(new Error(src));
       document.head.appendChild(s);
@@ -12823,21 +12817,6 @@ function tOrdHTML(t, ti) {
   ${p === 'manual' ? `<label class="plrow"><span>계열</span><select data-tord="${ti}" data-k="tc">${TORD.CL.map((n, i) => `<option value="${i}" ${+o.tc === i ? 'selected' : ''}>${i + 1}. ${esc(n)}</option>`).join('')}</select></label>` : ''}
   ${p ? `<label class="plrow"><span>기준 횟수</span><input type="number" min="0" max="9" style="width:64px;flex:none" data-tord="${ti}" data-k="base" value="${base}"><span class="small muted" style="font-weight:400">항목마다 이 횟수</span></label>${prev}` : '<p class="small muted" style="margin:6px 0 0">고르면 오레마스로 가져갈 때 명령(4식)·지령(6령) 계열과 횟수가 자동으로 맞춰진다.</p>'}</div>`;
 }
-/* 10-26 망령: 세션 노트와 주고받는 공개 칸(RP). 노트의 「⇪ 제작기로」 · 「⇩ 제작기에서」 와 같은 칸이다 */
-const RP_PC = [
-    ['bg', '배경 · 설정'],
-    ['goal', '목표 · 동기'],
-    ['bond', '인간관계'],
-    ['style', '말투 · 겉모습'],
-    ['note', '메모']
-  ],
-  RP_NPC = [
-    ['bg', '정체 · 설정'],
-    ['goal', '원하는 것 · 동기'],
-    ['bond', '인간관계'],
-    ['style', '말투 · 겉모습'],
-    ['note', 'PL 이 아는 것']
-  ];
 /* 10-28 망령: 미사그 대학 (4+2) 「각성체 대가」 패널 — 등급은 각성 (대가)의 프라이드에서 매번 계산, 고른 것만 t.misagPen 에 */
 function misagOut(t) {
   if (!isMisag(t)) return undefined;
@@ -20809,11 +20788,6 @@ function shDirtyPaths(only) {
     for (const p of SH.synced.keys()) if (!W.has(p)) out.push(p);
   } catch (_) {}
   return out;
-}
-function shDirty() {
-  if (!SH.on || !SH.ready || !SH.canWrite) return false;
-  if (SH.flushing) return true;
-  return shDirtyPaths().length > 0;
 }
 /* 11-03 저녁: 올릴 게 없으면 바로 답하고, 있으면 「지금 안 올라간 것」만 올라갈 때까지 기다린다 (다른 올리기 · fresh 재동기화가 돌고 있어도 응답을 막지 않게) */
 window.addEventListener('message', async e => {

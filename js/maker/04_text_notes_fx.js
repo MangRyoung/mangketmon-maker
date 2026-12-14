@@ -43,12 +43,6 @@ function moveLine(name, r) {
 /* 전용 포텐셜: 기본 칸(excl) + 추가 칸(exclX). 채워진 것만 */
 const exclAll = p => [p.excl, ...(p.exclX || [])].filter(x => x && x.name && x.name !== '전용 포텐셜');
 /* 11-25 망령 「고유나 전용 타입별 색으로 꾸밀 수 있게」: 전용은 x.ty(타입 이름) → 그 타입 색, 고유는 꾸미기 창에서 타입 색을 골라 u.color 에 넣는다 */
-const tyOpts = sel =>
-  S.db.types
-    .map(x => x[0])
-    .filter(x => x && x !== '-')
-    .map(x => `<option value="${esc(x)}" ${x === sel ? 'selected' : ''}>${esc(x)}</option>`)
-    .join('');
 function copyText(t, p) {
   const basic =
     [p.name, lv(t, p), p.t1, p.t2, p.t3, p.tera, p.ability, ...p.base, ...(p.ev || Array(6).fill('')), prideOf(p), p.egg1, p.egg2]
@@ -349,7 +343,7 @@ function loadFx() {
   const one = src =>
     new Promise((res, rej) => {
       const s = document.createElement('script');
-      s.src = FX_SRC + src + '?v=202612141730cl';
+      s.src = FX_SRC + src + '?v=202612141800dx';
       s.onload = () => res();
       s.onerror = () => rej(new Error(src));
       document.head.appendChild(s);

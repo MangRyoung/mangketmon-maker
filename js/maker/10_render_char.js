@@ -2647,21 +2647,6 @@ function tOrdHTML(t, ti) {
   ${p === 'manual' ? `<label class="plrow"><span>계열</span><select data-tord="${ti}" data-k="tc">${TORD.CL.map((n, i) => `<option value="${i}" ${+o.tc === i ? 'selected' : ''}>${i + 1}. ${esc(n)}</option>`).join('')}</select></label>` : ''}
   ${p ? `<label class="plrow"><span>기준 횟수</span><input type="number" min="0" max="9" style="width:64px;flex:none" data-tord="${ti}" data-k="base" value="${base}"><span class="small muted" style="font-weight:400">항목마다 이 횟수</span></label>${prev}` : '<p class="small muted" style="margin:6px 0 0">고르면 오레마스로 가져갈 때 명령(4식)·지령(6령) 계열과 횟수가 자동으로 맞춰진다.</p>'}</div>`;
 }
-/* 10-26 망령: 세션 노트와 주고받는 공개 칸(RP). 노트의 「⇪ 제작기로」 · 「⇩ 제작기에서」 와 같은 칸이다 */
-const RP_PC = [
-    ['bg', '배경 · 설정'],
-    ['goal', '목표 · 동기'],
-    ['bond', '인간관계'],
-    ['style', '말투 · 겉모습'],
-    ['note', '메모']
-  ],
-  RP_NPC = [
-    ['bg', '정체 · 설정'],
-    ['goal', '원하는 것 · 동기'],
-    ['bond', '인간관계'],
-    ['style', '말투 · 겉모습'],
-    ['note', 'PL 이 아는 것']
-  ];
 /* 10-28 망령: 미사그 대학 (4+2) 「각성체 대가」 패널 — 등급은 각성 (대가)의 프라이드에서 매번 계산, 고른 것만 t.misagPen 에 */
 function misagOut(t) {
   if (!isMisag(t)) return undefined;

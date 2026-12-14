@@ -334,11 +334,6 @@ function shDirtyPaths(only) {
   } catch (_) {}
   return out;
 }
-function shDirty() {
-  if (!SH.on || !SH.ready || !SH.canWrite) return false;
-  if (SH.flushing) return true;
-  return shDirtyPaths().length > 0;
-}
 /* 11-03 저녁: 올릴 게 없으면 바로 답하고, 있으면 「지금 안 올라간 것」만 올라갈 때까지 기다린다 (다른 올리기 · fresh 재동기화가 돌고 있어도 응답을 막지 않게) */
 window.addEventListener('message', async e => {
   const d = e.data;
