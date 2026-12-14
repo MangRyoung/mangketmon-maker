@@ -1,3 +1,5 @@
+/* ⚠ 만들어지는 파일 — js/fx/fx/ 의 조각을 고치고 `node tools/parts.js` 로 다시 만든다. 이 파일을 직접 고치면 다음에 만들 때 사라진다. */
+/* ── 조각 00_head.js — 머리 · 상수 · 작은 도우미 ── */
 /* ---------- 효과 엔진 (레디메이드 자동화) ----------
    맵툴 Lib:readymade 의 매크로를 「명령(op)」 목록으로 옮긴 것(data/readymade.js)을 실행한다.
    · 한국어 구문(DSL) ↔ op 목록 양방향 변환 (parse / unparse) — 포텐셜·특성·소지품에 손으로 써 넣거나, 생성기로 만든다.
@@ -571,6 +573,7 @@ window.OM_FX = (() => {
   }
   const alive = m => m && m.hp && m.hp.cur > 0;
 
+  /* ── 조각 01_readymade.js — 레디메이드 찾기 (방 덮어쓰기 → 기본) ── */
   /* ===== 레디메이드 찾기: 방 덮어쓰기(dbx.rm) → 기본 ===== */
   function rmAll() {
     const base = DB().readymade || {};
@@ -1015,6 +1018,7 @@ window.OM_FX = (() => {
     return pl ? percentOf(pl) : 0;
   }
 
+  /* ── 조각 02_target.js — 대상 고르기 ── */
   /* ===== 대상 고르기 ===== */
   /* 10-24 망령: 개인전 — 트레이너에 solo 가 켜져 있으면 같은 진영이어도 그 트레이너 혼자 한 편 (오레마스 OM_TEAM 과 같은 규칙) */
   function teamOf(b, m) {
@@ -1385,6 +1389,7 @@ window.OM_FX = (() => {
     }
   }
 
+  /* ── 조각 03_run.js — 실행 (run · runOp) ── */
   /* ===== 실행 ===== */
   /* ctx: {b(사본), self(포켓몬), name(효과 이름), area?, pick(list,label)->mon, confirm(q)->bool, choose(labels,multi)->idx[]} */
   /* 지금 필드: run 중이면 그 사본을 본다 (필드의 상태이상 방어 · 매직룸) */
@@ -3925,6 +3930,7 @@ window.OM_FX = (() => {
   function lineChance(ops) {
     return (ops || []).some(o => o && (o.p || o.pl || (o.k === 'choice' && (o.opts || []).some(x => lineChance(x.ops)))));
   }
+  /* ── 조각 04_hold_state.js — 필드 위에 있는 한 · 상태 · 랭크 · 분수 강화 읽기 ── */
   /* ===== 「필드 위에 있는 한」 (10-23 망령): 그 효과가 바꾼 것을 기억했다가, 쓴 포켓몬이 필드를 떠나면 되돌린다 ===== */
   const HL = [
     'mods',
@@ -5057,6 +5063,7 @@ window.OM_FX = (() => {
     return `「${e.name}」 ${e.kind === 'boost' ? '위력 강화' : e.kind === 'eva' ? '회피 강화' : '위력 완화'} ×${e.v} (${parts.join(' / ')} / ${dur})`;
   }
 
+  /* ── 조각 05_attack_read.js — 공격 계산이 읽는 것 (강화 · 완화 · 급소 · 조건) ── */
   /* ===== 공격 계산이 읽는 것: 강화(공격 쪽)·완화(받는 쪽)·급소 ===== */
   function liveMods(m) {
     const t = curTurn();
@@ -7018,6 +7025,7 @@ window.OM_FX = (() => {
     return L;
   }
 
+  /* ── 조각 06_chips_trigger.js — 카드 효과 칩 · 발동 시점 · 확률 ── */
   /* ===== 포켓몬 카드에 보여 줄 효과 칩 ===== */
   function chips(m) {
     const out = [];
@@ -7451,6 +7459,7 @@ window.OM_FX = (() => {
     return percentBase(label);
   }
 
+  /* ── 조각 07_dsl.js — 한국어 구문 ↔ op (parse · unparse · describe) ── */
   /* ===== 한국어 구문 ↔ op ===== */
   function tgtOf(words) {
     for (let i = 0; i < words.length; i++) {
