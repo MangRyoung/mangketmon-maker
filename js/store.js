@@ -263,6 +263,7 @@ window.MKM_STORE = (() => {
           });
         st.chan = ch;
       }
+      /* 12-14 망령 「supa 사용량도 체크나 개선하고」: 열 때 방금 받은 id 목록(또는 전체)을 구독이 붙자마자 도는 resync 가 또 받고 있었다(종류마다 두 번) — 받은 시각(idsAt)을 적어 10분 간격(IDS_GAP_MS)에 맡긴다 */
       const col = {
         onSnapshot(cb, err) {
           st.cb = cb;
@@ -278,6 +279,7 @@ window.MKM_STORE = (() => {
                   const since = new Date(c.at - 60000).toISOString();
                   const [rows, ids] = await Promise.all([fetchAll(kind, since), fetchIds(kind)]);
                   const have = new Set(ids);
+                  st.idsAt = Date.now();
                   for (const id in c.rows) if (have.has(id)) st.cache.set(id, c.rows[id]);
                   st.at = c.at;
                   for (const r of rows) {
@@ -299,6 +301,7 @@ window.MKM_STORE = (() => {
                   seen(r.updated_at);
                 }
                 st.t0 = Date.now();
+                st.idsAt = Date.now();
                 st.got = { full: rows.length };
               }
               st.ready = true;
