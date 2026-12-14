@@ -11651,6 +11651,45 @@ async function cardPng(el, file, foot) {
   }
 }
 /* 11-17 망령 「디코로 버튼은 다 만들고」: 트레이너 · 던전 한 장 요약도 포켓몬 요약과 같은 길로 디스코드에 (그림 webp → 저장소 oremas/dc/<방>/ → om_dc_card) */
+/* 디스코드에 카드 한 장을 보내고 대답을 기다려 알린다 — 한 장 요약(cardDc)과 포켓몬 카드가 같이 쓴다(12-14 겹친 것 모음) */
+async function dcCardSend(SB, tg, card) {
+  const r1 = await SB.rpc('om_dc_card', Object.assign({ p_room: tg.room, p_secret: tg.secret }, card));
+  if (r1.error) {
+    const m = r1.error.message || '';
+    throw new Error(
+      /PGRST202|Could not find the function/i.test(m + (r1.error.code || ''))
+        ? '디스코드 연동 함수가 아직 없어요 — Supabase 에 supabase/patch_2026-11-02_게시판_디스코드.sql 을 (다시) 실행해 주세요'
+        : m
+    );
+  }
+  let r = null;
+  for (let i = 0; i < 12; i++) {
+    await new Promise(z => setTimeout(z, 900));
+    const q = await SB.rpc('om_dc_card_result', { p_room: tg.room, p_secret: tg.secret, p_id: r1.data });
+    if (q.error) break;
+    r = q.data;
+    if (r && !r.wait) break;
+  }
+  if (!r || r.wait) toast('디스코드로 보냈어요 (대답은 아직 — 디스코드에서 확인해 주세요)');
+  else if (r.status >= 200 && r.status < 300) toast('디스코드에 올렸어요');
+  else {
+    let c = 0,
+      m = '';
+    try {
+      const j = JSON.parse(r.body || '{}');
+      c = j.code;
+      m = j.message || '';
+    } catch (e) {}
+    toast(
+      '디스코드가 거절했어요 — ' +
+        (c === 10003
+          ? '스레드를 찾지 못했어요 (웹툴 설정 「디스코드」에서 스레드 링크 다시)'
+          : c === 10015
+            ? '웹후크가 없어요 (웹툴 설정 「디스코드」에서 다시 이어 주세요)'
+            : r.error || m || '오류 ' + r.status)
+    );
+  }
+}
 async function cardDc(b, el, o) {
   if (!b || b.disabled) return;
   const lab = b.textContent;
@@ -11673,49 +11712,12 @@ async function cardDc(b, el, o) {
     if (up.error) throw new Error('그림을 올리지 못했어요: ' + up.error.message);
     const url = SB.storage.from('oremas').getPublicUrl(path).data.publicUrl;
     b.textContent = '보내는 중…';
-    const r1 = await SB.rpc('om_dc_card', {
-      p_room: tg.room,
-      p_secret: tg.secret,
+    await dcCardSend(SB, tg, {
       p_title: o.title || '한 장 요약',
       p_sub: o.sub || '',
       p_img: url,
       p_who: o.who || { n: o.title || '' }
     });
-    if (r1.error) {
-      const m = r1.error.message || '';
-      throw new Error(
-        /PGRST202|Could not find the function/i.test(m + (r1.error.code || ''))
-          ? '디스코드 연동 함수가 아직 없어요 — Supabase 에 supabase/patch_2026-11-02_게시판_디스코드.sql 을 (다시) 실행해 주세요'
-          : m
-      );
-    }
-    let r = null;
-    for (let i = 0; i < 12; i++) {
-      await new Promise(z => setTimeout(z, 900));
-      const q = await SB.rpc('om_dc_card_result', { p_room: tg.room, p_secret: tg.secret, p_id: r1.data });
-      if (q.error) break;
-      r = q.data;
-      if (r && !r.wait) break;
-    }
-    if (!r || r.wait) toast('디스코드로 보냈어요 (대답은 아직 — 디스코드에서 확인해 주세요)');
-    else if (r.status >= 200 && r.status < 300) toast('디스코드에 올렸어요');
-    else {
-      let c = 0,
-        m = '';
-      try {
-        const j = JSON.parse(r.body || '{}');
-        c = j.code;
-        m = j.message || '';
-      } catch (e) {}
-      toast(
-        '디스코드가 거절했어요 — ' +
-          (c === 10003
-            ? '스레드를 찾지 못했어요 (웹툴 설정 「디스코드」에서 스레드 링크 다시)'
-            : c === 10015
-              ? '웹후크가 없어요 (웹툴 설정 「디스코드」에서 다시 이어 주세요)'
-              : r.error || m || '오류 ' + r.status)
-      );
-    }
   } catch (err) {
     toast(String((err && err.message) || err));
   }
@@ -12357,49 +12359,12 @@ function openPokeCard(t, p) {
       const url = SB.storage.from('oremas').getPublicUrl(path).data.publicUrl;
       b.textContent = '보내는 중…';
       const av = /^https?:\/\//.test(t.image || '') ? t.image : '';
-      const r1 = await SB.rpc('om_dc_card', {
-        p_room: tg.room,
-        p_secret: tg.secret,
+      await dcCardSend(SB, tg, {
         p_title: p.name || '포켓몬',
         p_sub: t.name || '',
         p_img: url,
         p_who: { n: t.name || p.name || '', img: av }
       });
-      if (r1.error) {
-        const m = r1.error.message || '';
-        throw new Error(
-          /PGRST202|Could not find the function/i.test(m + (r1.error.code || ''))
-            ? '디스코드 연동 함수가 아직 없어요 — Supabase 에 supabase/patch_2026-11-02_게시판_디스코드.sql 을 (다시) 실행해 주세요'
-            : m
-        );
-      }
-      let r = null;
-      for (let i = 0; i < 12; i++) {
-        await new Promise(z => setTimeout(z, 900));
-        const q = await SB.rpc('om_dc_card_result', { p_room: tg.room, p_secret: tg.secret, p_id: r1.data });
-        if (q.error) break;
-        r = q.data;
-        if (r && !r.wait) break;
-      }
-      if (!r || r.wait) toast('디스코드로 보냈어요 (대답은 아직 — 디스코드에서 확인해 주세요)');
-      else if (r.status >= 200 && r.status < 300) toast('디스코드에 올렸어요');
-      else {
-        let c = 0,
-          m = '';
-        try {
-          const j = JSON.parse(r.body || '{}');
-          c = j.code;
-          m = j.message || '';
-        } catch (e) {}
-        toast(
-          '디스코드가 거절했어요 — ' +
-            (c === 10003
-              ? '스레드를 찾지 못했어요 (웹툴 설정 「디스코드」에서 스레드 링크 다시)'
-              : c === 10015
-                ? '웹후크가 없어요 (웹툴 설정 「디스코드」에서 다시 이어 주세요)'
-                : r.error || m || '오류 ' + r.status)
-        );
-      }
     } catch (err) {
       toast(String((err && err.message) || err));
     }
