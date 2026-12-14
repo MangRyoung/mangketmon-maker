@@ -2925,7 +2925,7 @@ window.OM_FX = (() => {
               L.push(`${m.name} 이미 「${stKo(had)}」 예고가 걸려 있어 「${mv}」 실패`);
               continue;
             }
-            const r = setState(m, en, 2, true, self, name);
+            setState(m, en, 2, true, self, name);
             m.futRsv = {
               st: en,
               mv,
@@ -7452,7 +7452,6 @@ window.OM_FX = (() => {
   }
 
   /* ===== 한국어 구문 ↔ op ===== */
-  const TGT_WORDS = Object.keys(KO_TGT).sort((a, b) => b.length - a.length);
   function tgtOf(words) {
     for (let i = 0; i < words.length; i++) {
       const w = words[i].replace(/\s/g, '');
@@ -10061,7 +10060,6 @@ window.OM_FX = (() => {
     holds,
     useItem,
     immuneHit,
-    nodropHit,
     liveMods,
     modDesc,
     TGT_KO,

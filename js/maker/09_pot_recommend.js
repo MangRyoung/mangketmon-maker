@@ -984,7 +984,6 @@ function prGenerate(C, excl) {
   const offType = offTypes[0];
   const prioMove = atkMoves.find(m => m.prio > 0);
   const touchMove = atkMoves.find(m => m.touch);
-  const wideMove = C.moves.find(m => /상대 2체|상대 전체|자신 이외|전체/.test(m.rng));
   const nm = C.name;
   const t1 = C.types[0] || '';
   const t2 = C.types[1] || '';

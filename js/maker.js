@@ -2287,7 +2287,6 @@ function statMarks(p, i) {
       lo = pnum(o.lo, 95),
       hi = pnum(o.hi, 120),
       dl = pnum(o.dlo, 60),
-      dh = pnum(o.dhi, 90),
       act = c.hpR > 0,
       on = act && v > lo,
       why = act ? ` × 내구 비율 ${fmtN(c.hpR)}` : ` · 지금은 방어·특방 평균 ${fmtN((b[2] + b[4]) / 2)}(${dl} 이하)라 0`;
@@ -4044,7 +4043,7 @@ function loadFx() {
   const one = src =>
     new Promise((res, rej) => {
       const s = document.createElement('script');
-      s.src = FX_SRC + src + '?v=202612112250ax';
+      s.src = FX_SRC + src + '?v=202612141730cl';
       s.onload = () => res();
       s.onerror = () => rej(new Error(src));
       document.head.appendChild(s);
@@ -5939,7 +5938,6 @@ function lintHTML(s) {
 
 /* ---------- DB 검색 피커 ---------- */
 function rowHTML(kind, r, sel) {
-  const D = DBS[kind];
   if (kind === 'moves')
     return `<div tabindex="0" role="button" data-kbd class="pkr ${sel ? 'sel' : ''}" data-pick="${esc(r[2])}"><div><div class="t1">${tchip(r[5])}<b>${esc(r[2])}</b><span class="kindb">${esc(r[6])}</span>${S.custom.moves.includes(r[2]) ? '<span class="kindb">오리지널</span>' : ''}${mvOldOnly(r) ? '<span class="kindb">올드 전용</span>' : ''}</div><div class="t2">${rich(r[13])}</div></div><div class="meta">${rangeGrid(r[9])}<span>위력 ${esc(r[7])} · 명중 ${esc(r[8])}</span><span>${esc(r[9])} · 우선도 ${esc(r[11])} · 소켓 <b>${esc(r[0])}</b></span></div></div>`;
   if (kind === 'abil')
@@ -9101,7 +9099,6 @@ function prGenerate(C, excl) {
   const offType = offTypes[0];
   const prioMove = atkMoves.find(m => m.prio > 0);
   const touchMove = atkMoves.find(m => m.touch);
-  const wideMove = C.moves.find(m => /상대 2체|상대 전체|자신 이외|전체/.test(m.rng));
   const nm = C.name;
   const t1 = C.types[0] || '';
   const t2 = C.types[1] || '';
@@ -11747,8 +11744,6 @@ function trainerCardHTML(t) {
     pm = ptMax(t);
   const pn = (ptItems().find(r => r[2] === 'pride') || [])[0];
   const pr = pn ? { u: Math.round((use[pn] || 0) * 100) / 100, m: +t.base[pn] || 0 } : null;
-  const o = t.orders || {};
-  const ordN = o.preset ? (TORD.PRE.find(x => x[0] === o.preset) || [])[1] || o.preset : '';
   const U = (t.unique || []).filter(u => u && ((u.name || '').trim() || (u.eff || '').trim()));
   const FL = fieldsFix(t.fields);
   /* 11-26 망령 「팀 한장 요약에 고유는 왜 없어」: 이름 없이 효과만 적은 고유도 보이게 (이름 칸이 비면 「고유 n」) */ const EX = (t.ext || []).filter(
@@ -12924,8 +12919,8 @@ function misagPenHTML(t, cls) {
   return `<div class="mpen ${cls || ''}"><span class="mpen-h">각성체 대가 ${g && g !== '?' ? `<b class="mgr g${g}">${g}</b>` : '<i>없음</i>'}</span>${L.map(([c, lv, x]) => `<span class="mpen-i" title="${esc(c + ' ' + lv + ' · ' + x)}"><b>${esc(c)} ${esc(lv)}</b>${esc(x)}</span>`).join('')}${String(misagPen(t).note || '').trim() && g ? `<q class="mpen-q" title="${esc(misagPen(t).note)}">${esc(String(misagPen(t).note).trim())}</q>` : ''}</div>`;
 }
 function misagHTML(t, ti) {
+  MR();
   const P = misagPen(t),
-    R = MR(),
     g = misagGrade(t),
     e = misagEff(t),
     B = `T.${ti}.misagPen`;

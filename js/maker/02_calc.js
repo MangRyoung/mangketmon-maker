@@ -1560,7 +1560,6 @@ function statMarks(p, i) {
       lo = pnum(o.lo, 95),
       hi = pnum(o.hi, 120),
       dl = pnum(o.dlo, 60),
-      dh = pnum(o.dhi, 90),
       act = c.hpR > 0,
       on = act && v > lo,
       why = act ? ` × 내구 비율 ${fmtN(c.hpR)}` : ` · 지금은 방어·특방 평균 ${fmtN((b[2] + b[4]) / 2)}(${dl} 이하)라 0`;

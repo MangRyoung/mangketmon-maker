@@ -483,7 +483,6 @@ function lintHTML(s) {
 
 /* ---------- DB 검색 피커 ---------- */
 function rowHTML(kind, r, sel) {
-  const D = DBS[kind];
   if (kind === 'moves')
     return `<div tabindex="0" role="button" data-kbd class="pkr ${sel ? 'sel' : ''}" data-pick="${esc(r[2])}"><div><div class="t1">${tchip(r[5])}<b>${esc(r[2])}</b><span class="kindb">${esc(r[6])}</span>${S.custom.moves.includes(r[2]) ? '<span class="kindb">오리지널</span>' : ''}${mvOldOnly(r) ? '<span class="kindb">올드 전용</span>' : ''}</div><div class="t2">${rich(r[13])}</div></div><div class="meta">${rangeGrid(r[9])}<span>위력 ${esc(r[7])} · 명중 ${esc(r[8])}</span><span>${esc(r[9])} · 우선도 ${esc(r[11])} · 소켓 <b>${esc(r[0])}</b></span></div></div>`;
   if (kind === 'abil')
