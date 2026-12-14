@@ -3455,7 +3455,7 @@ window.OM_FX = (() => {
           break;
         }
         case 'itemdex': {
-          const ts = (await targets(b, self, op.tgt || 'enemy1', ctx)).filter(m => m && teamOf(b, m) !== teamOf(b, self));
+          let ts = (await targets(b, self, op.tgt || 'enemy1', ctx)).filter(m => m && teamOf(b, m) !== teamOf(b, self));
           {
             const bl = ts.filter(m => spOf(m, 'nodex').some(e => e.item));
             for (const m of bl) L.push(`${m.name} 「${spOf(m, 'nodex').find(e => e.item).name}」 — 소지품 해석 차단`);
