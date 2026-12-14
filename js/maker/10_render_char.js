@@ -1114,43 +1114,10 @@ function openTDeco(T, done, FD) {
   };
 }
 /* html2canvas 1.4 는 color(srgb …) · oklch 같은 새 색 함수를 못 읽는다 (color-mix 의 계산 값이 그 꼴) → 복제본의 계산된 색을 rgba 로 바꿔 넣는다 (::before · ::after 는 규칙으로) */
-const PNG_PROPS = [
-  'color',
-  'background-color',
-  'background-image',
-  'border-top-color',
-  'border-right-color',
-  'border-bottom-color',
-  'border-left-color',
-  'outline-color',
-  'text-decoration-color',
-  'box-shadow',
-  'text-shadow',
-  'fill',
-  'stroke'
-];
-const PNG_BAD = /color\(|oklch\(|oklab\(|\blab\(|\blch\(/;
-function pngRgb(v) {
-  v = String(v).replace(
-    /color\(srgb\s+([\d.e-]+)\s+([\d.e-]+)\s+([\d.e-]+)(?:\s*\/\s*([\d.e-]+%?))?\)/g,
-    (_, r, g, b, a) =>
-      `rgba(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)},${a == null ? 1 : /%$/.test(a) ? parseFloat(a) / 100 : +a})`
-  );
-  if (PNG_BAD.test(v)) {
-    let cx = null;
-    try {
-      cx = document.createElement('canvas').getContext('2d');
-    } catch (e) {}
-    v = v.replace(/(color|oklch|oklab|lab|lch)\([^()]*\)/g, m => {
-      if (!cx) return 'rgba(0,0,0,0)';
-      cx.fillStyle = 'rgba(0,0,0,0)';
-      cx.fillStyle = m;
-      const f = String(cx.fillStyle);
-      return /^(#|rgb)/.test(f) ? f : 'rgba(0,0,0,0)';
-    });
-  }
-  return v;
-}
+/* 12-14: 빛깔 고치기는 js/pngfix.js 한 벌(웹툴과 같이 씀) */
+const PNG_BAD = window.OM_PNGFIX.bad;
+const pngRgb = window.OM_PNGFIX.rgb;
+const pngFix = window.OM_PNGFIX;
 /* 11-03 감우 (20번 검토 연출 2): 한 장 요약 그림 — 테마 배경색 · 바깥 24px 여백 · 아래 각주(트레이너 이름 · 날짜) */
 function pngBg() {
   const r = getComputedStyle(MKROOT());
@@ -1267,39 +1234,6 @@ function pngDetails(cd) {
       } else if (open) box.appendChild(c);
     }
     d.replaceWith(box);
-  }
-}
-function pngFix(cdoc, root) {
-  const W = cdoc.defaultView;
-  if (!W) return;
-  const css = [];
-  let n = 0;
-  const els = [root, ...root.querySelectorAll('*')];
-  for (const el of els) {
-    const cs = W.getComputedStyle(el);
-    for (const p of PNG_PROPS) {
-      const v = cs.getPropertyValue(p);
-      if (v && PNG_BAD.test(v)) el.style.setProperty(p, pngRgb(v), 'important');
-    }
-    for (const ps of ['::before', '::after']) {
-      const c2 = W.getComputedStyle(el, ps);
-      if (!c2 || c2.content === 'none' || c2.content === 'normal') continue;
-      const fx = [];
-      for (const p of PNG_PROPS) {
-        const v = c2.getPropertyValue(p);
-        if (v && PNG_BAD.test(v)) fx.push(`${p}:${pngRgb(v)} !important`);
-      }
-      if (fx.length) {
-        const k = 'pngfx' + n++;
-        el.classList.add(k);
-        css.push(`.${k}${ps}{${fx.join(';')}}`);
-      }
-    }
-  }
-  if (css.length) {
-    const s = cdoc.createElement('style');
-    s.textContent = css.join('\n');
-    cdoc.head.appendChild(s);
   }
 }
 
