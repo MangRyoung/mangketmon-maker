@@ -468,6 +468,18 @@
               ];
             if (k) op.as = k;
           }
+          /* 12-17 망령 (에에카틀 『풍신뱀의 질주』 「서로의 「스피드」로 대미지 계산」): 상대계산:능력치 = 받는 쪽도 방어(특수기는 특방) 대신 그 능력치(랭크 · 배율 포함) */
+          const di = words.findIndex(w => /^상대계산[:：]/.test(w));
+          if (di >= 0) {
+            const k =
+              KO_STAT[
+                words
+                  .splice(di, 1)[0]
+                  .replace(/^상대계산[:：]/, '')
+                  .trim()
+              ];
+            if (k) op.das = k;
+          }
         }
         /* 11-23 10:49 망령 「자신의 「스피드」로 대미지 계산을 실시한다 — 이런 거 자동화는?」: 위력 ×1 계산:스피드 = 그 기술의 대미지를 공격(특공) 대신 그 능력치(랭크 · 배율 포함)로 */ if (
           has('필중화')
@@ -1923,6 +1935,7 @@
           if (op.cx === 'sure') s += ' 확정급소';
           if (op.bc) s += ' 분류최대';
           if (op.as) s += ' 계산:' + (STAT_KO[op.as] || op.as);
+          if (op.das) s += ' 상대계산:' + (STAT_KO[op.das] || op.das);
           if (op.pb) s += ' 방어해제';
           else if (op.sh) s += ' 필중화';
           if (op.pp) s += ' 방어관통';
@@ -2519,6 +2532,7 @@
     moldQ,
     potSure,
     asOf,
+    dasOf,
     traitMods,
     priRank,
     priSpec,

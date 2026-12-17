@@ -1287,13 +1287,20 @@
     q.pcr = 공격 한 번 · 대상 한 명마다 같은 객체 — 같은 판정 안에서는 한 번만 굴리고 결과를 나눠 쓴다. pcr 이 없으면(미리보기) 적용하지 않는다 */
   /* 11-23 「계산:능력치」가 걸린 위력 줄 가운데 지금 이 기술에 맞는 것 (웹툴 대미지 계산이 공격 쪽 능력치를 바꿔 넣는다) */
   function asOf(atk, def, q) {
+    return calcStatOf(atk, def, q, 'as');
+  }
+  /* 12-17 「상대계산:능력치」 — 받는 쪽 방어(특방) 자리에 넣을 능력치 (서로의 「스피드」로 대미지 계산) */
+  function dasOf(atk, def, q) {
+    return calcStatOf(atk, def, q, 'das');
+  }
+  function calcStatOf(atk, def, q, key) {
     try {
       for (const e of liveMods(atk)) {
-        if (e.kind !== 'boost' || !e.as || e.uses === 0) continue;
+        if (e.kind !== 'boost' || !e[key] || e.uses === 0) continue;
         const qq = Object.assign({}, q, { roles: (def && def.fx && def.fx.roles) || [], egg: (def && def.egg) || [] });
         if (!matchMod(e, qq)) continue;
         if (!dynOk(e, atk, def, qq)) continue;
-        return e.as;
+        return e[key];
       }
     } catch (e) {}
     return '';
@@ -1636,7 +1643,7 @@
           : +e.v === 1 && (e.pp || e.pb) && !e.cr
             ? `${atk.name} 「${e.name}」 「방어」 ${e.pb ? '해제' : '관통'}`
             : +e.v === 1 && e.as && !e.cr
-              ? `${atk.name} 「${e.name}」 「${STAT_KO[e.as] || e.as}」(으)로 대미지 계산`
+              ? `${atk.name} 「${e.name}」 「${STAT_KO[e.as] || e.as}」(으)로 대미지 계산${e.das ? ` (받는 쪽은 「${STAT_KO[e.das] || e.das}」)` : ''}`
               : +e.v === 1 && e.bc && !e.cr
                 ? `${atk.name} 「${e.name}」 분류 — 물리 · 특수 중 대미지가 큰 쪽`
                 : +e.v === 1 && e.cr

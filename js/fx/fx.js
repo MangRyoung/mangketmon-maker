@@ -2317,6 +2317,7 @@ window.OM_FX = (() => {
               hg: +op.hg || 0,
               bc: op.bc ? 1 : 0,
               as: op.as || '',
+              das: op.das || '',
               es: +op.es || 0,
               pp: op.pp ? 1 : 0,
               ppv: +op.ppv || 0,
@@ -6369,13 +6370,20 @@ window.OM_FX = (() => {
     q.pcr = 공격 한 번 · 대상 한 명마다 같은 객체 — 같은 판정 안에서는 한 번만 굴리고 결과를 나눠 쓴다. pcr 이 없으면(미리보기) 적용하지 않는다 */
   /* 11-23 「계산:능력치」가 걸린 위력 줄 가운데 지금 이 기술에 맞는 것 (웹툴 대미지 계산이 공격 쪽 능력치를 바꿔 넣는다) */
   function asOf(atk, def, q) {
+    return calcStatOf(atk, def, q, 'as');
+  }
+  /* 12-17 「상대계산:능력치」 — 받는 쪽 방어(특방) 자리에 넣을 능력치 (서로의 「스피드」로 대미지 계산) */
+  function dasOf(atk, def, q) {
+    return calcStatOf(atk, def, q, 'das');
+  }
+  function calcStatOf(atk, def, q, key) {
     try {
       for (const e of liveMods(atk)) {
-        if (e.kind !== 'boost' || !e.as || e.uses === 0) continue;
+        if (e.kind !== 'boost' || !e[key] || e.uses === 0) continue;
         const qq = Object.assign({}, q, { roles: (def && def.fx && def.fx.roles) || [], egg: (def && def.egg) || [] });
         if (!matchMod(e, qq)) continue;
         if (!dynOk(e, atk, def, qq)) continue;
-        return e.as;
+        return e[key];
       }
     } catch (e) {}
     return '';
@@ -6718,7 +6726,7 @@ window.OM_FX = (() => {
           : +e.v === 1 && (e.pp || e.pb) && !e.cr
             ? `${atk.name} 「${e.name}」 「방어」 ${e.pb ? '해제' : '관통'}`
             : +e.v === 1 && e.as && !e.cr
-              ? `${atk.name} 「${e.name}」 「${STAT_KO[e.as] || e.as}」(으)로 대미지 계산`
+              ? `${atk.name} 「${e.name}」 「${STAT_KO[e.as] || e.as}」(으)로 대미지 계산${e.das ? ` (받는 쪽은 「${STAT_KO[e.das] || e.das}」)` : ''}`
               : +e.v === 1 && e.bc && !e.cr
                 ? `${atk.name} 「${e.name}」 분류 — 물리 · 특수 중 대미지가 큰 쪽`
                 : +e.v === 1 && e.cr
@@ -7945,6 +7953,18 @@ window.OM_FX = (() => {
                   .trim()
               ];
             if (k) op.as = k;
+          }
+          /* 12-17 망령 (에에카틀 『풍신뱀의 질주』 「서로의 「스피드」로 대미지 계산」): 상대계산:능력치 = 받는 쪽도 방어(특수기는 특방) 대신 그 능력치(랭크 · 배율 포함) */
+          const di = words.findIndex(w => /^상대계산[:：]/.test(w));
+          if (di >= 0) {
+            const k =
+              KO_STAT[
+                words
+                  .splice(di, 1)[0]
+                  .replace(/^상대계산[:：]/, '')
+                  .trim()
+              ];
+            if (k) op.das = k;
           }
         }
         /* 11-23 10:49 망령 「자신의 「스피드」로 대미지 계산을 실시한다 — 이런 거 자동화는?」: 위력 ×1 계산:스피드 = 그 기술의 대미지를 공격(특공) 대신 그 능력치(랭크 · 배율 포함)로 */ if (
@@ -9401,6 +9421,7 @@ window.OM_FX = (() => {
           if (op.cx === 'sure') s += ' 확정급소';
           if (op.bc) s += ' 분류최대';
           if (op.as) s += ' 계산:' + (STAT_KO[op.as] || op.as);
+          if (op.das) s += ' 상대계산:' + (STAT_KO[op.das] || op.das);
           if (op.pb) s += ' 방어해제';
           else if (op.sh) s += ' 필중화';
           if (op.pp) s += ' 방어관통';
@@ -9997,6 +10018,7 @@ window.OM_FX = (() => {
     moldQ,
     potSure,
     asOf,
+    dasOf,
     traitMods,
     priRank,
     priSpec,

@@ -909,6 +909,7 @@
               hg: +op.hg || 0,
               bc: op.bc ? 1 : 0,
               as: op.as || '',
+              das: op.das || '',
               es: +op.es || 0,
               pp: op.pp ? 1 : 0,
               ppv: +op.ppv || 0,
