@@ -379,7 +379,8 @@ window.OM_FX = (() => {
     noredirect: '끌어오기 무시',
     bounce: '반사',
     keepdef: '수세 유지',
-    topmv: '기술 최고 종족치'
+    topmv: '기술 최고 종족치',
+    nouturn: '유턴 무효'
   };
   /* 11-05 망령 「가장 높은 · 낮은 능력치 — 종족치 랭크로 따지자 (실수치는 복잡)」: HP 를 뺀 다섯 능력치의 종족치(= 종족치 랭크 순서)로 고른다.
     같으면 공격 · 방어 · 특공 · 특방 · 스피드 순(원작 비스트부스트와 같은 순서). 종족치가 없으면 공격 */
@@ -412,6 +413,18 @@ window.OM_FX = (() => {
     const L = ((m && m.fx && m.fx.sp) || []).filter(live);
     return kind === 'nodex' ? L.filter(e => !hasCond(e) || whileOk({ c: e }, m)) : L;
   }
+  /* 12-17 망령 (세레나 / 포로쿠루루 『헌팅 마크』 「「회피 : -1」 이하인 상대가 내보내는 기술의 「유턴」 효과를 무효화한다」): 구문 「유턴무효 [상대랭크:회피≤-1 …]」.
+    기술을 쓴 쪽(atk)과 다른 편 필드 위 포켓몬 가운데 그 줄이 걸려 있고 조건(상대 = atk)이 맞는 것 — 웹툴 공격 창 「적용」이 유턴 교대 전에 본다 */
+  function noUturnBy(b, atk) {
+    if (!b || !atk) return null;
+    for (const m of Object.values(b.mons || {})) {
+      if (!m || !m.entry || !(m.hp && m.hp.cur > 0) || teamOf(b, m) === teamOf(b, atk)) continue;
+      const e = spOf(m, 'nouturn').find(x => xOk(x, m, atk));
+      if (e) return { m, e };
+    }
+    return null;
+  }
+
   const tyK = ts => (ts || []).map(t => TYPE_KO[t] || t).join('·');
   function spCond(e) {
     const x = {};
@@ -491,6 +504,10 @@ window.OM_FX = (() => {
       }
       case 'nofail':
         return `${e.mv && e.mv.length ? '「' + e.mv.join('」「') + '」' : '기술'}이(가) 실패 조건으로 실패하지 않는다`;
+      case 'nouturn': {
+        const cs = condStr(e).trim();
+        return `${cs ? '(' + cs + ') ' : ''}상대가 내보내는 기술의 「유턴」 효과를 무효화한다`;
+      }
       case 'secimm': {
         const cs = condStr(e).trim();
         return `기술의 추가 효과를 받지 않는다${cs ? ' (' + cs + ')' : ''}`;

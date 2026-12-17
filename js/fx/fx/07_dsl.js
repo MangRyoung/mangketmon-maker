@@ -1314,6 +1314,12 @@
         for (let i = words.length - 1; i >= 0; i--) if (condTok(words[i], op)) words.splice(i, 1);
         return op;
       } /* 11-23 「실패무시 기술:트림」 = 그 기술이 효과 글의 실패 조건(나무열매 소모 · 「미래예지」 상태)으로 실패하지 않는다 */
+      /* 12-17 「유턴무효 상대랭크:회피≤-1」 = 그 조건의 상대가 내보내는 기술의 「유턴」 효과(명중 후 임의 교대)를 무효화 (헌팅 마크) */
+      case '유턴무효': {
+        const op = { k: 'sp', sp: 'nouturn' };
+        for (let i = words.length - 1; i >= 0; i--) if (condTok(words[i], op)) words.splice(i, 1);
+        return words.length ? { k: '?', raw: line, why: '유턴무효 뒤에는 조건 낱말만 (상대랭크:회피≤-1 …)' } : op;
+      }
       case '특성무시': {
         const op = { k: 'sp', sp: 'mold' };
         const ty = types();
@@ -2346,6 +2352,7 @@
                   (op.n > 1 ? ' ' + op.n + '번' : ''),
                 protect: () => '보호 ' + (op.what || ['trait']).map(w => (w === 'item' ? '소지품' : w === 'type' ? '타입' : '특성')).join(' '),
                 nofail: () => '실패무시' + condStr(op),
+                nouturn: () => '유턴무효' + condStr(op),
                 mold: () => '특성무시' + T + condStr(op) + (op.rng === 'single' ? ' 단일' : op.rng === 'multi' ? ' 전체기' : ''),
                 keeptype: () => '타입유지' + T,
                 wxdemerit: () => '날씨디메리트무시',
@@ -2555,6 +2562,7 @@
     ROLE_FAM,
     spOf,
     noBounce,
+    noUturnBy,
     spDesc,
     SP_KO,
     reAura,
