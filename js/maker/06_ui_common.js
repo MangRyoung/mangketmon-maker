@@ -428,11 +428,19 @@ function bindTagbar(root, getTa) {
   });
 }
 
-/* 태그 순서 규칙: 태그는 연속해서 쓰고 마지막에 「/」, 순서는 태그 사전 순 */
+/* 태그 순서 규칙: 태그는 연속해서 쓰고 마지막에 「/」, 순서는 태그 사전 순
+   12-20 망령 「페이즈 체인지 트리거가 태그로 없다고 떠」: 사전의 변형(【페이즈 체인지 : 1】 등)과 「: 숫자」 붙은 꼴도 그 태그로 본다 */
+function tagVariants(t) {
+  return String(t[2] || '').split('|');
+}
+const TAG_COUNT = /\s*[:：]\s*(\d+|N)$/;
 function tagOrderIdx(tag) {
   const tags = S.db.tags.map(t => t[0]);
   let i = tags.indexOf(tag);
   if (i >= 0) return i;
+  i = S.db.tags.findIndex(t => tagVariants(t).includes(tag));
+  if (i >= 0) return i;
+  if (TAG_COUNT.test(tag)) return tagOrderIdx(tag.replace(TAG_COUNT, ''));
   if (/^(\d+|N)\s*\/\s*시$/.test(tag)) return tags.indexOf('N/시');
   if (/^(지시|육성|통솔|능력)\s*:/.test(tag)) return tags.indexOf('자질');
   return tags.indexOf(tag.replace(/\s*\(.*$/, '').trim());

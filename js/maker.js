@@ -262,7 +262,7 @@ const TAGS_DEF = [
     ''
   ]
 ];
-const TAGS_V = 5; /* 11-22 망령 「태그에 【은폐】 추가」 */
+const TAGS_V = 6; /* 11-22 망령 「태그에 【은폐】 추가」 · 12-20 【페이즈 체인지】(11-28 에 판을 안 올려 사전에 안 들어간 사람이 있었다) */
 /* 10-27 망령: 태그 사전 · 기초 템플릿의 버전(TAGS_V · TPL_V)을 올려도 고친 표를 기본값으로 갈아끼우지 않는다.
    내 행은 그대로 두고, 기본값에 새로 생긴 행만 뒤에 더한다. 기존 행 문구를 바꿔야 하면 tplSoloV 처럼 단계(마이그레이션)를 따로 쓴다 */
 function verMerge(mine, def, keyOf) {
@@ -5877,11 +5877,19 @@ function bindTagbar(root, getTa) {
   });
 }
 
-/* 태그 순서 규칙: 태그는 연속해서 쓰고 마지막에 「/」, 순서는 태그 사전 순 */
+/* 태그 순서 규칙: 태그는 연속해서 쓰고 마지막에 「/」, 순서는 태그 사전 순
+   12-20 망령 「페이즈 체인지 트리거가 태그로 없다고 떠」: 사전의 변형(【페이즈 체인지 : 1】 등)과 「: 숫자」 붙은 꼴도 그 태그로 본다 */
+function tagVariants(t) {
+  return String(t[2] || '').split('|');
+}
+const TAG_COUNT = /\s*[:：]\s*(\d+|N)$/;
 function tagOrderIdx(tag) {
   const tags = S.db.tags.map(t => t[0]);
   let i = tags.indexOf(tag);
   if (i >= 0) return i;
+  i = S.db.tags.findIndex(t => tagVariants(t).includes(tag));
+  if (i >= 0) return i;
+  if (TAG_COUNT.test(tag)) return tagOrderIdx(tag.replace(TAG_COUNT, ''));
   if (/^(\d+|N)\s*\/\s*시$/.test(tag)) return tags.indexOf('N/시');
   if (/^(지시|육성|통솔|능력)\s*:/.test(tag)) return tags.indexOf('자질');
   return tags.indexOf(tag.replace(/\s*\(.*$/, '').trim());
