@@ -246,6 +246,7 @@ window.OM_MOVEAUTO = (() => {
         'failNoStKo',
         'effVs',
         'accNot',
+        'accIs',
         'onlyVs',
         'onlyVsL',
         'mold',
@@ -339,6 +340,14 @@ window.OM_MOVEAUTO = (() => {
           const ty = FX() && FX().TYPE_KO ? Object.keys(FX().TYPE_KO).find(k => FX().TYPE_KO[k] === x[1].trim()) : '';
           if (ty) {
             FL.accNot = { ty, acc: +x[2] };
+            continue;
+          }
+        }
+        /* 12-21 망령 「전파잭 같이 특정 타입일 때 명중률 바뀌는 것들 자동화 되있어?」: 「타입 : X」일 때 「명중 : N」이 된다 — 내보내는 쪽이 그 타입일 때 (맹독의 「타입 : 독」이 내보내면 과 같은 쪽) */
+        if ((x = s.match(/^「타입\s*:\s*([^」]+)」일 때 「명중\s*:\s*(\d+)」(?:이|가) 된다$/))) {
+          const ty = FX() && FX().TYPE_KO ? Object.keys(FX().TYPE_KO).find(k => FX().TYPE_KO[k] === x[1].trim()) : '';
+          if (ty) {
+            FL.accIs = { ty, acc: +x[2] };
             continue;
           }
         }
@@ -716,6 +725,7 @@ window.OM_MOVEAUTO = (() => {
           'failNoStKo',
           'effVs',
           'accNot',
+          'accIs',
           'onlyVs',
           'onlyVsL',
           'mold',
@@ -758,6 +768,7 @@ window.OM_MOVEAUTO = (() => {
       L.push(E.map(e => FX().TYPE_KO[e.ty] || e.ty).join('/') + '에게 상성 ×' + E[0].v);
     }
     if (a.accNot) L.push((FX().TYPE_KO[a.accNot.ty] || a.accNot.ty) + '가 아니면 명중 ' + a.accNot.acc);
+    if (a.accIs) L.push('자신이 ' + (FX().TYPE_KO[a.accIs.ty] || a.accIs.ty) + '이면 명중 ' + a.accIs.acc);
     if (a.mold) L.push('특성 무시');
     if (a.noRedirect) L.push('끌어오기 무시');
     if (a.koHeal) L.push('쓰러뜨리면 HP ' + a.koHeal + ' 회복');
@@ -783,6 +794,7 @@ window.OM_MOVEAUTO = (() => {
       a.failNoSt ||
       a.effVs ||
       a.accNot ||
+      a.accIs ||
       a.onlyVs ||
       a.mold ||
       a.noRedirect ||
