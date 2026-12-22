@@ -281,6 +281,11 @@
       .join(' ');
   }
   const PCK = new Set(['boost', 'guard', 'eva', 'ignoreup', 'prio', 'noind']); /* 11-09 감우 54-B: 판정마다 굴리는 확률 지속 효과 */
+  /* 12-22: 「(줄N)」은 받는 포켓몬마다 센다 — 종류로만 세던 때는 「아군전체」 한 줄이 둘째 아군에게 「(줄2)」로 걸려, 받는 순서가 바뀌면 같은 줄이 두 번 남았다 */
+  function lineNo(count, id) {
+    count[id] = (count[id] || 0) + 1;
+    return count[id];
+  }
   async function run(ops, ctx) {
     const L = [];
     try {
@@ -857,7 +862,7 @@
             const key0 = name + ' ← ' + self.name;
             /* 11-07 망령 「하이 블로커 ② 가 중첩 패치로 사라졌다」: 같은 효과 안의 상시 줄(① 방호수세 ×0.75)과 이번 턴 줄(② 등장 ×0.6667 → 합쳐 0.5)이 같은 열쇠라 ② 가 ① 을 덮거나(그냥) ① 의 값으로 중첩됐다(0.75² = 0.563). 이번 턴 · N턴 줄은 열쇠를 따로 둔다 */
             /* 11-17 시노비 「방검조끼 상대로 C+1 이어야 하는데 C+0」: 단단한발톱(① 위력 ×1 급소+1 · ② 위력 ×1.3 접촉)처럼 한 효과에 같은 종류 상시 줄이 둘이면 열쇠가 같아 ② 가 ① 을 지웠다(급소 +1 이 사라짐) — 둘째 줄부터 「(줄N)」을 붙여 따로 둔다 */ const nth =
-              op.remove ? 1 : (BKN[op.k] = (BKN[op.k] || 0) + 1);
+              op.remove ? 1 : lineNo(BKN, op.k + '|' + m.id);
             const key =
               key0 +
               (nth > 1 ? ' (줄' + nth + ')' : '') +
@@ -977,6 +982,8 @@
             ])
               if (op[k] != null && op[k] !== '' && op[k] !== 0 && !(Array.isArray(op[k]) && !op[k].length))
                 e[k] = Array.isArray(op[k]) && op[k].slice ? op[k].slice() : op[k];
+            const uqT = uniqueAuraOf(b, self, name, op);
+            if (uqT) e.uqT = uqT;
             if (op.dmv) e.dmv = String((ctx && ctx.msel) || '') || 1;
             /* 11-09 감우 57: 지정기술 — 고른 기술 이름을 효과에 박아 둔다 (안 골랐으면 1 = 늘 불발) */ if (op.pc) {
               e.pc = +op.pc;

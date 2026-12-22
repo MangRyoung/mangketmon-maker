@@ -1,8 +1,9 @@
   /* ── 조각 06_chips_trigger.js — 카드 효과 칩 · 발동 시점 · 확률 ── */
   /* ===== 포켓몬 카드에 보여 줄 효과 칩 ===== */
-  function chips(m) {
+  /* every = 화면에서 하나로 묶는 겹친 칩까지 전부 (12-22: 퇴장할 때 그 포켓몬이 건 것이 묶여 안 보여 남던 것 — 웹툴 auraOff) */
+  function chips(m, every) {
     const out = [];
-    for (const e of liveMods(m))
+    for (const e of every ? heldMods(m) : liveMods(m))
       out.push(
         e.next
           ? { t: '다음 기술', title: e.name + ' — 다음 기술에 ' + nextTxt(e, m), id: 'mods:' + e.key, name: e.name }
@@ -164,7 +165,7 @@
         id: 'pursuit',
         name: m.flags.pursuitBy || '추격'
       });
-    /* 10-26 제보: 같은 효과가 두 길(특성 + 포텐셜 등)로 들어오면 칩이 둘 — 글자와 이름이 같으면 하나로 */ {
+    /* 10-26 제보: 같은 효과가 두 길(특성 + 포텐셜 등)로 들어오면 칩이 둘 — 글자와 이름이 같으면 하나로 */ if (!every) {
       const seen = new Set();
       for (let i = out.length - 1; i >= 0; i--) {
         const k = out[i].t + '|' + (out[i].name || '');

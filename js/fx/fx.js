@@ -1056,6 +1056,16 @@ window.OM_FX = (() => {
       }
     return false;
   }
+  /* 12-22 망령 「한 번만 걸리게 고치기」: 트레이너 고유의 「아군전체」 상시 줄이면 그 트레이너 id — 공격 계산(onceUnique)이 같은 것을 한 번만 세는 표시 */
+  function uniqueAuraOf(b, self, name, op) {
+    if (op.tgt !== 'ally' || op.turn || op.tl > 0 || +op.uses > 0) return '';
+    const bare = x =>
+      String(x || '')
+        .replace(/『|』/g, '')
+        .trim();
+    const tr = ((b && b.trainers) || {})[self && self.tid];
+    return tr && (tr.unique || []).some(u => u && bare(u.name) === bare(name)) ? self.tid : '';
+  }
   /* 11-05 망령 「동조」: 필드 위 아군 · 상대 중 같은 『역할』끼리 맞선 것 (대치 성립). a = 동조된 아군 id, e = 동조된 상대 id, pairs = [아군 id, 상대 id, 역할]. rolesOf 를 안 주면 m.role + 역할 추가(fx.roles) */
   /* 11-05 망령 「역할은 분류로」: 역할 분류(계열). 동조 대치 · 각성체 대가 B-2(역할 막기) 는 이름이 아니라 분류로 맞춘다 (러너를 막으면 닌자 · 하이 러너도) */
   const ROLE_FAM = {
@@ -1689,6 +1699,11 @@ window.OM_FX = (() => {
       .join(' ');
   }
   const PCK = new Set(['boost', 'guard', 'eva', 'ignoreup', 'prio', 'noind']); /* 11-09 감우 54-B: 판정마다 굴리는 확률 지속 효과 */
+  /* 12-22: 「(줄N)」은 받는 포켓몬마다 센다 — 종류로만 세던 때는 「아군전체」 한 줄이 둘째 아군에게 「(줄2)」로 걸려, 받는 순서가 바뀌면 같은 줄이 두 번 남았다 */
+  function lineNo(count, id) {
+    count[id] = (count[id] || 0) + 1;
+    return count[id];
+  }
   async function run(ops, ctx) {
     const L = [];
     try {
@@ -2265,7 +2280,7 @@ window.OM_FX = (() => {
             const key0 = name + ' ← ' + self.name;
             /* 11-07 망령 「하이 블로커 ② 가 중첩 패치로 사라졌다」: 같은 효과 안의 상시 줄(① 방호수세 ×0.75)과 이번 턴 줄(② 등장 ×0.6667 → 합쳐 0.5)이 같은 열쇠라 ② 가 ① 을 덮거나(그냥) ① 의 값으로 중첩됐다(0.75² = 0.563). 이번 턴 · N턴 줄은 열쇠를 따로 둔다 */
             /* 11-17 시노비 「방검조끼 상대로 C+1 이어야 하는데 C+0」: 단단한발톱(① 위력 ×1 급소+1 · ② 위력 ×1.3 접촉)처럼 한 효과에 같은 종류 상시 줄이 둘이면 열쇠가 같아 ② 가 ① 을 지웠다(급소 +1 이 사라짐) — 둘째 줄부터 「(줄N)」을 붙여 따로 둔다 */ const nth =
-              op.remove ? 1 : (BKN[op.k] = (BKN[op.k] || 0) + 1);
+              op.remove ? 1 : lineNo(BKN, op.k + '|' + m.id);
             const key =
               key0 +
               (nth > 1 ? ' (줄' + nth + ')' : '') +
@@ -2385,6 +2400,8 @@ window.OM_FX = (() => {
             ])
               if (op[k] != null && op[k] !== '' && op[k] !== 0 && !(Array.isArray(op[k]) && !op[k].length))
                 e[k] = Array.isArray(op[k]) && op[k].slice ? op[k].slice() : op[k];
+            const uqT = uniqueAuraOf(b, self, name, op);
+            if (uqT) e.uqT = uqT;
             if (op.dmv) e.dmv = String((ctx && ctx.msel) || '') || 1;
             /* 11-09 감우 57: 지정기술 — 고른 기술 이름을 효과에 박아 둔다 (안 골랐으면 1 = 늘 불발) */ if (op.pc) {
               e.pc = +op.pc;
@@ -5084,10 +5101,26 @@ window.OM_FX = (() => {
   /* ── 조각 05_attack_read.js — 공격 계산이 읽는 것 (강화 · 완화 · 급소 · 조건) ── */
   /* ===== 공격 계산이 읽는 것: 강화(공격 쪽)·완화(받는 쪽)·급소 ===== */
   function liveMods(m) {
+    return onceUnique(heldMods(m));
+  }
+  /* 지금 살아 있는 강화 · 완화 · 회피 줄 전부 (겹친 고유까지) */
+  function heldMods(m) {
     const t = curTurn();
     return ((m.fx && m.fx.mods) || []).filter(
       e => !(e.uses === 0) && !(e.turn >= 0 && e.turn < t) && !(e.until >= 0 && t > e.until) && !itemOff(m, e)
     );
+  }
+  /* 12-22 망령 「한 번만 걸리게 고치기」: 트레이너 고유의 「아군전체」 상시 배율은 그 트레이너의 포켓몬마다 걸려 와서 필드에 2체면 두 번 곱해졌다(1.33 → 1.77).
+    같은 트레이너의 같은 줄(uqT)은 하나만 센다 — 걸린 기록은 둘 다 남겨서, 한 체가 나가도 남은 포켓몬의 것이 이어진다 */
+  function onceUnique(list) {
+    const seen = new Set();
+    return list.filter(e => {
+      if (!e.uqT) return true;
+      const id = [e.uqT, e.kind, String(e.key).replace(' ← ' + e.src, '')].join('|');
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    });
   }
   function matchMod(e, q) {
     /* q: {types[], cat('물리'|'특수'|'변화'), eff(mult), single, stab, tags[], pow, roles[], egg, stance} */
@@ -7052,9 +7085,10 @@ window.OM_FX = (() => {
 
   /* ── 조각 06_chips_trigger.js — 카드 효과 칩 · 발동 시점 · 확률 ── */
   /* ===== 포켓몬 카드에 보여 줄 효과 칩 ===== */
-  function chips(m) {
+  /* every = 화면에서 하나로 묶는 겹친 칩까지 전부 (12-22: 퇴장할 때 그 포켓몬이 건 것이 묶여 안 보여 남던 것 — 웹툴 auraOff) */
+  function chips(m, every) {
     const out = [];
-    for (const e of liveMods(m))
+    for (const e of every ? heldMods(m) : liveMods(m))
       out.push(
         e.next
           ? { t: '다음 기술', title: e.name + ' — 다음 기술에 ' + nextTxt(e, m), id: 'mods:' + e.key, name: e.name }
@@ -7216,7 +7250,7 @@ window.OM_FX = (() => {
         id: 'pursuit',
         name: m.flags.pursuitBy || '추격'
       });
-    /* 10-26 제보: 같은 효과가 두 길(특성 + 포텐셜 등)로 들어오면 칩이 둘 — 글자와 이름이 같으면 하나로 */ {
+    /* 10-26 제보: 같은 효과가 두 길(특성 + 포텐셜 등)로 들어오면 칩이 둘 — 글자와 이름이 같으면 하나로 */ if (!every) {
       const seen = new Set();
       for (let i = out.length - 1; i >= 0; i--) {
         const k = out[i].t + '|' + (out[i].name || '');

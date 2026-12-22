@@ -1,10 +1,26 @@
   /* ── 조각 05_attack_read.js — 공격 계산이 읽는 것 (강화 · 완화 · 급소 · 조건) ── */
   /* ===== 공격 계산이 읽는 것: 강화(공격 쪽)·완화(받는 쪽)·급소 ===== */
   function liveMods(m) {
+    return onceUnique(heldMods(m));
+  }
+  /* 지금 살아 있는 강화 · 완화 · 회피 줄 전부 (겹친 고유까지) */
+  function heldMods(m) {
     const t = curTurn();
     return ((m.fx && m.fx.mods) || []).filter(
       e => !(e.uses === 0) && !(e.turn >= 0 && e.turn < t) && !(e.until >= 0 && t > e.until) && !itemOff(m, e)
     );
+  }
+  /* 12-22 망령 「한 번만 걸리게 고치기」: 트레이너 고유의 「아군전체」 상시 배율은 그 트레이너의 포켓몬마다 걸려 와서 필드에 2체면 두 번 곱해졌다(1.33 → 1.77).
+    같은 트레이너의 같은 줄(uqT)은 하나만 센다 — 걸린 기록은 둘 다 남겨서, 한 체가 나가도 남은 포켓몬의 것이 이어진다 */
+  function onceUnique(list) {
+    const seen = new Set();
+    return list.filter(e => {
+      if (!e.uqT) return true;
+      const id = [e.uqT, e.kind, String(e.key).replace(' ← ' + e.src, '')].join('|');
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    });
   }
   function matchMod(e, q) {
     /* q: {types[], cat('물리'|'특수'|'변화'), eff(mult), single, stab, tags[], pow, roles[], egg, stance} */

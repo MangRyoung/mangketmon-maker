@@ -19,6 +19,16 @@
       }
     return false;
   }
+  /* 12-22 망령 「한 번만 걸리게 고치기」: 트레이너 고유의 「아군전체」 상시 줄이면 그 트레이너 id — 공격 계산(onceUnique)이 같은 것을 한 번만 세는 표시 */
+  function uniqueAuraOf(b, self, name, op) {
+    if (op.tgt !== 'ally' || op.turn || op.tl > 0 || +op.uses > 0) return '';
+    const bare = x =>
+      String(x || '')
+        .replace(/『|』/g, '')
+        .trim();
+    const tr = ((b && b.trainers) || {})[self && self.tid];
+    return tr && (tr.unique || []).some(u => u && bare(u.name) === bare(name)) ? self.tid : '';
+  }
   /* 11-05 망령 「동조」: 필드 위 아군 · 상대 중 같은 『역할』끼리 맞선 것 (대치 성립). a = 동조된 아군 id, e = 동조된 상대 id, pairs = [아군 id, 상대 id, 역할]. rolesOf 를 안 주면 m.role + 역할 추가(fx.roles) */
   /* 11-05 망령 「역할은 분류로」: 역할 분류(계열). 동조 대치 · 각성체 대가 B-2(역할 막기) 는 이름이 아니라 분류로 맞춘다 (러너를 막으면 닌자 · 하이 러너도) */
   const ROLE_FAM = {
