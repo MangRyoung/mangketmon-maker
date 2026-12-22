@@ -4037,7 +4037,7 @@ function loadFx() {
   const one = src =>
     new Promise((res, rej) => {
       const s = document.createElement('script');
-      s.src = FX_SRC + src + '?v=202612221540sa';
+      s.src = FX_SRC + src + '?v=202612221610ka';
       s.onload = () => res();
       s.onerror = () => rej(new Error(src));
       document.head.appendChild(s);
@@ -13736,7 +13736,7 @@ function refreshAll() {
   stApply();
   if (S.ui.tab === 'rule') {
     const f = $('#ruleFrame');
-    if (f && !f.getAttribute('src')) f.src = 'rulebook.html?v=202612221540sa';
+    if (f && !f.getAttribute('src')) f.src = 'rulebook.html?v=202612221610ka';
     requestAnimationFrame(fitLog);
     return;
   }
