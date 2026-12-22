@@ -525,7 +525,8 @@ let shTimer = null,
   shBack = 0,
   shLastFlush = 0;
 /* 12-22 망령 「목표는 무료로 운용하기 · 기능적 하자가 심각해지면 안 돼」(Supabase 실시간 메시지 · 전송량): 고치는 동안 0.8초마다 올리던 것을 2.5초마다로.
-  올릴 때마다 그 문서가 같은 종류를 보고 있는 창 수만큼 실시간으로 나간다. 이 브라우저 저장(0.3초)과 닫기 전 올리기 · 「지금 올리기」(flushNow)는 그대로 */
+  올릴 때마다 그 문서가 같은 종류를 보고 있는 창 수만큼 실시간으로 나간다. 이 브라우저 저장(0.3초)과 닫기 전 올리기 · 「지금 올리기」(flushNow)는 그대로.
+  올리는 사이에 또 고친 것(SH.again)도 바로 잇지 않고 이 간격을 지켜 다음 차례에 올린다 */
 const SH_FLUSH_GAP_MS = 2500;
 function shSchedule(ms) {
   clearTimeout(shTimer);
@@ -576,59 +577,57 @@ async function shFlush() {
       try {
         await SH.db.fresh(60000, SH_KINDS);
       } catch (e) {} /* 11-03: meta · dbedit · folders 도 표 통째 쓰기라 낡은 탭이 덮지 않게 먼저 맞춘다 */
-    do {
-      SH.again = false;
-      const want = shWant();
-      const jobs = [];
-      for (const [p, b] of want) {
-        const j = canon(b);
-        if (SH.synced.get(p) === j || SH.bad.get(p) === j) continue;
-        if (j.length > 1500000) {
-          if (shHostBig(p)) continue;
-          if (!SH.bigWarn) {
-            SH.bigWarn = true;
-            toast('한 항목이 너무 커서 공유 저장하지 못했습니다 · 메모나 효과 글을 줄여 주세요');
-          }
-          SH.bad.set(p, j);
-          continue;
+    SH.again = false;
+    const want = shWant();
+    const jobs = [];
+    for (const [p, b] of want) {
+      const j = canon(b);
+      if (SH.synced.get(p) === j || SH.bad.get(p) === j) continue;
+      if (j.length > 1500000) {
+        if (shHostBig(p)) continue;
+        if (!SH.bigWarn) {
+          SH.bigWarn = true;
+          toast('한 항목이 너무 커서 공유 저장하지 못했습니다 · 메모나 효과 글을 줄여 주세요');
         }
+        SH.bad.set(p, j);
+        continue;
+      }
+      jobs.push(async () => {
+        try {
+          const o = JSON.parse(j);
+          await SH.db.doc(p).set(o);
+          SH.synced.set(p, j);
+          shTrack(p, o);
+          SH.bad.delete(p);
+          if (p.startsWith('trainers/')) rcvNote(p.slice(9), o.data);
+        } catch (e) {
+          const c = shErr(e);
+          if (c === 'unavailable' || c === 'resource_exhausted') retry = true;
+          else {
+            SH.bad.set(p, j);
+            hard++;
+          }
+        }
+      });
+    }
+    for (const p of [...SH.synced.keys()])
+      if (!want.has(p))
         jobs.push(async () => {
           try {
-            const o = JSON.parse(j);
-            await SH.db.doc(p).set(o);
-            SH.synced.set(p, j);
-            shTrack(p, o);
-            SH.bad.delete(p);
-            if (p.startsWith('trainers/')) rcvNote(p.slice(9), o.data);
+            await SH.db.doc(p).delete();
+            SH.synced.delete(p);
+            shTrack(p, null);
           } catch (e) {
             const c = shErr(e);
             if (c === 'unavailable' || c === 'resource_exhausted') retry = true;
-            else {
-              SH.bad.set(p, j);
-              hard++;
-            }
+            else hard++;
           }
         });
-      }
-      for (const p of [...SH.synced.keys()])
-        if (!want.has(p))
-          jobs.push(async () => {
-            try {
-              await SH.db.doc(p).delete();
-              SH.synced.delete(p);
-              shTrack(p, null);
-            } catch (e) {
-              const c = shErr(e);
-              if (c === 'unavailable' || c === 'resource_exhausted') retry = true;
-              else hard++;
-            }
-          });
-      if (jobs.length) {
-        shStatus(`저장 중… (${jobs.length})`);
-        await runPool(jobs, 2);
-        did = true;
-      }
-    } while (SH.again && !retry);
+    if (jobs.length) {
+      shStatus(`저장 중… (${jobs.length})`);
+      await runPool(jobs, 2);
+      did = true;
+    }
   } finally {
     SH.flushing = false;
   }
