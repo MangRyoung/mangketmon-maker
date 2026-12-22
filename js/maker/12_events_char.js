@@ -510,6 +510,7 @@ async function shrinkUpload(blob, maxSide) {
     return blob;
   }
 }
+/* 12-22: 보관 표시는 「max-age=초」 꼴이어야 브라우저가 1년 동안 다시 받지 않는다 — 숫자만 보내서 그동안 올린 그림은 볼 때마다 서버에 다시 물었다 */
 async function putImg(path, blob) {
   const c = window.MKM_CONFIG || {};
   if (!c.supabaseUrl || !c.supabaseKey) throw new Error('공유 저장소 설정이 없습니다 (js/config.js)');
@@ -520,7 +521,7 @@ async function putImg(path, blob) {
   const base = c.supabaseUrl.replace(/\/$/, '');
   const r = await fetch(`${base}/storage/v1/object/oremas/${full}`, {
     method: 'POST',
-    headers: { apikey: c.supabaseKey, Authorization: 'Bearer ' + c.supabaseKey, 'Content-Type': ty, 'cache-control': '31536000' },
+    headers: { apikey: c.supabaseKey, Authorization: 'Bearer ' + c.supabaseKey, 'Content-Type': ty, 'cache-control': 'max-age=31536000' },
     body: blob
   });
   if (!r.ok) {

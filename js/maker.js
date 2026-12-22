@@ -14138,6 +14138,7 @@ async function shrinkUpload(blob, maxSide) {
     return blob;
   }
 }
+/* 12-22: 보관 표시는 「max-age=초」 꼴이어야 브라우저가 1년 동안 다시 받지 않는다 — 숫자만 보내서 그동안 올린 그림은 볼 때마다 서버에 다시 물었다 */
 async function putImg(path, blob) {
   const c = window.MKM_CONFIG || {};
   if (!c.supabaseUrl || !c.supabaseKey) throw new Error('공유 저장소 설정이 없습니다 (js/config.js)');
@@ -14148,7 +14149,7 @@ async function putImg(path, blob) {
   const base = c.supabaseUrl.replace(/\/$/, '');
   const r = await fetch(`${base}/storage/v1/object/oremas/${full}`, {
     method: 'POST',
-    headers: { apikey: c.supabaseKey, Authorization: 'Bearer ' + c.supabaseKey, 'Content-Type': ty, 'cache-control': '31536000' },
+    headers: { apikey: c.supabaseKey, Authorization: 'Bearer ' + c.supabaseKey, 'Content-Type': ty, 'cache-control': 'max-age=31536000' },
     body: blob
   });
   if (!r.ok) {
@@ -19590,6 +19591,9 @@ function shTrack(p, o) {
 let shTimer = null,
   shBack = 0,
   shLastFlush = 0;
+/* 12-22 망령 「목표는 무료로 운용하기 · 기능적 하자가 심각해지면 안 돼」(Supabase 실시간 메시지 · 전송량): 고치는 동안 0.8초마다 올리던 것을 2.5초마다로.
+  올릴 때마다 그 문서가 같은 종류를 보고 있는 창 수만큼 실시간으로 나간다. 이 브라우저 저장(0.3초)과 닫기 전 올리기 · 「지금 올리기」(flushNow)는 그대로 */
+const SH_FLUSH_GAP_MS = 2500;
 function shSchedule(ms) {
   clearTimeout(shTimer);
   SH.pendT = true;
@@ -19609,7 +19613,7 @@ async function shFlush() {
     SH.again = true;
     return;
   }
-  const wait = 800 - (Date.now() - shLastFlush);
+  const wait = SH_FLUSH_GAP_MS - (Date.now() - shLastFlush);
   if (wait > 0) {
     shSchedule(wait);
     return;
