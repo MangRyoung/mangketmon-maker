@@ -707,6 +707,8 @@ html.modal-on #mk{overflow:hidden}
 #mk .pcd-ttl{display:flex;flex-direction:column;gap:4px;min-width:0}
 #mk .pcd-nm{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font:22px/1.1 var(--display)}
 #mk .pcd-nm .lvb{font-size:11px}
+#mk .pcd-spc{font:500 12px/1.2 var(--body,inherit);color:var(--muted)}
+#mk .tcd-mn .pcd-spc{margin-left:5px}
 #mk .pcd-sub{font-size:11.5px;color:var(--muted);line-height:1.35}
 #mk .pcd-tags{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
 #mk .pcd-tags .chip{font-size:11px;padding:1px 7px}

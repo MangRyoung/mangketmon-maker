@@ -1141,7 +1141,7 @@ function pngFrame(cdoc, cw, t, p, bg) {
   );
   const d = new Date();
   const ds = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  f.innerHTML = `<span>${typeof t === 'string' ? esc(t) : `${esc(t.name || '트레이너')} · ${esc(p.nick || p.name || '포켓몬')}${p.nick && p.name ? ` (${esc(p.name)})` : ''}`}</span><span>망켓몬 제작기 · ${ds}</span>`;
+  f.innerHTML = `<span>${typeof t === 'string' ? esc(t) : `${esc(t.name || '트레이너')} · ${esc(pokeTitle(p))}`}</span><span>망켓몬 제작기 · ${ds}</span>`;
   cw.appendChild(f);
 } /* t 가 글이면 그 글이 각주 (11-17 트레이너 · 던전 한 장 요약) */
 /* 한 장 요약을 감싼 .pcd-wrap 을 찍는다 (카드 바깥 24px 여백 + 각주). 높이는 카드 + 여백 48 + 각주 자리 */
@@ -1285,6 +1285,21 @@ function pcdMemoHTML(memo, edBtn) {
   flush();
   return `<div class="pcd-memo"><div class="pcd-h">메모${edBtn || ''}</div>${out.length ? `<div class="pcd-mbody">${out.join('')}</div>` : '<div class="small faint">비어 있다</div>'}</div>`;
 }
+/* 12-22 망령 「한 장으로 표시할 때 종 외에 별명도」: 하프 · 천부 같은 특수 개체는 별명에 개체명을 적는다 → 시트처럼 별명을 앞에, 종 이름은 뒤에 작게 */
+function pokeNames(p) {
+  const species = (p.name || '').trim();
+  const nick = (p.nick || '').trim();
+  return { main: nick || species, species: nick && nick !== species ? species : '' };
+}
+function pokeNameHTML(p) {
+  const { main, species } = pokeNames(p);
+  return `${esc(main || '(이름 없음)')}${species ? `<span class="pcd-spc" title="종 이름">${esc(species)}</span>` : ''}`;
+}
+/* 그림 각주 · 디스코드 제목에 쓰는 글자 — 「별명 (종)」 */
+function pokeTitle(p) {
+  const { main, species } = pokeNames(p);
+  return (main || '포켓몬') + (species ? ` (${species})` : '');
+}
 function pokeCardHTML(t, p, ed) {
   const E = (k, v, tt, x) =>
     ed
@@ -1351,7 +1366,7 @@ function pokeCardHTML(t, p, ed) {
   const sub = [roleOf(p), classOf(p), prideOf(p) ? '프라이드 ' + prideOf(p) : ''].filter(Boolean).join(' · ');
   return `<div class="pcd" style="${pkVars(p)}"><div class="pcd-l">
   <div class="pcd-hd"><div class="pcd-img">${safeImg(p.image) ? `<img src="${safeImg(p.image)}" alt="">` : '<span class="pav ph0"></span>'}</div>
-   <div class="pcd-ttl"><div class="pcd-nm">${p.partner ? '<span class="pstar">★</span>' : ''}${esc(p.name || '(이름 없음)')}${genderGlyph(p.gender)}<span class="lvb">Lv.${lv(t, p)}</span>${E('name', null, '이름 고치기')}</div>
+   <div class="pcd-ttl"><div class="pcd-nm">${p.partner ? '<span class="pstar">★</span>' : ''}${pokeNameHTML(p)}${genderGlyph(p.gender)}<span class="lvb">Lv.${lv(t, p)}</span>${E('name', null, '이름 고치기')}</div>
     <div class="pcd-sub">${esc(sub)}</div>
     <div class="pcd-tags"><span class="chips">${tchip(p.t1)}${tchip(p.t2)}${tchip(p.t3)}</span>${E('types', null, '타입 · 테라 · 알그룹 고치기')}${p.tera && p.tera !== '-' ? `<span class="pcd-k">테라</span><span class="chips">${tchip(p.tera)}</span>` : ''}${[p.egg1, p.egg2].some(x => x && x !== '-') ? `<span class="pcd-k">알그룹</span><span class="pcd-v">${esc([p.egg1, p.egg2].filter(x => x && x !== '-').join(' · '))}</span>` : ''}</div>
    </div></div>${t.name ? `<div class="pcd-trn"><span class="pcd-k">트레이너</span><b>${esc(t.name)}</b></div>` : ''}${awOf(t, p) ? `<div class="pcd-aw"><span class="tpaw ${awOf(t, p)}">${esc(AW_LAB[awOf(t, p)])}</span>${misagPenHTML(t, 'pcd')}</div>` : ''}
@@ -1543,7 +1558,7 @@ function trainerCardHTML(t) {
       .map((n, i) => ({ n, i, k: String(potKindOf(p, i) || SLOTS[i] || '').replace(/^[\d.]+\s*/, ''), e: potEffOf(p, i) }))
       .filter(x => x.n && x.n !== '-');
     return `<div class="tcd-m${p.partner ? ' ptn' : ''}" style="${pkVars(p)}"><div class="tcd-mh"><div class="tcd-mi">${safeImg(p.image) ? `<img src="${safeImg(p.image)}" alt="">` : '<span class="pav ph0"></span>'}</div><div class="tcd-mb">
-   <div class="tcd-mn">${p.partner ? '<span class="pstar">★</span>' : ''}<b>${esc(p.name || '(이름 없음)')}</b>${genderGlyph(p.gender)}<span class="lvb">Lv.${lv(t, p)}</span>${prideOf(p) ? `<span class="tcd-pr">${esc(prideOf(p))}</span>` : ''}${aw ? `<span class="tpaw ${aw}">${esc(AW_LAB[aw])}</span>` : ''}${onBench(p) ? '<span class="kindb">대기</span>' : ''}${p.sub ? '<span class="kindb">서브</span>' : ''}</div>
+   <div class="tcd-mn">${p.partner ? '<span class="pstar">★</span>' : ''}<b>${pokeNameHTML(p)}</b>${genderGlyph(p.gender)}<span class="lvb">Lv.${lv(t, p)}</span>${prideOf(p) ? `<span class="tcd-pr">${esc(prideOf(p))}</span>` : ''}${aw ? `<span class="tpaw ${aw}">${esc(AW_LAB[aw])}</span>` : ''}${onBench(p) ? '<span class="kindb">대기</span>' : ''}${p.sub ? '<span class="kindb">서브</span>' : ''}</div>
    <div class="chips">${tys.map(x => tchip(x)).join('')}${roleOf(p) ? `<span class="pcd-v small">${esc(roleOf(p))}</span>` : ''}</div>
    ${
      mv.length
@@ -2124,7 +2139,7 @@ function openPokeCard(t, p) {
       b.textContent = '보내는 중…';
       const av = /^https?:\/\//.test(t.image || '') ? t.image : '';
       await dcCardSend(SB, tg, {
-        p_title: p.name || '포켓몬',
+        p_title: pokeTitle(p),
         p_sub: t.name || '',
         p_img: url,
         p_who: { n: t.name || p.name || '', img: av }
