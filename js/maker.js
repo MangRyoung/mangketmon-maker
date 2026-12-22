@@ -2040,7 +2040,7 @@ const ITEM_BAN_ROLE = {
 };
 /* 같은 계열도 (망령 11-06 「같은 계열도 걸려」) — fx.js ROLE_FAM 과 같은 표. fx 를 아직 안 불렀으면 이 표로 */
 const ITEM_BAN_FAM = {
-  에이스: ['에이스', '서브 에이스', '링크 에이스', '킬링 에이스'],
+  에이스: ['에이스', '서브 에이스', '링크 에이스', '킬링 에이스', '슈페리얼 에이스'],
   블로커: ['블로커', '하이 블로커', '타이트엔드'],
   서포터: ['서포터', '어시스트', '옵저버', '바운서', '커맨더']
 };
@@ -4037,7 +4037,7 @@ function loadFx() {
   const one = src =>
     new Promise((res, rej) => {
       const s = document.createElement('script');
-      s.src = FX_SRC + src + '?v=202612220030ma';
+      s.src = FX_SRC + src + '?v=202612221540sa';
       s.onload = () => res();
       s.onerror = () => rej(new Error(src));
       document.head.appendChild(s);
@@ -13736,7 +13736,7 @@ function refreshAll() {
   stApply();
   if (S.ui.tab === 'rule') {
     const f = $('#ruleFrame');
-    if (f && !f.getAttribute('src')) f.src = 'rulebook.html?v=202612081900sb';
+    if (f && !f.getAttribute('src')) f.src = 'rulebook.html?v=202612221540sa';
     requestAnimationFrame(fitLog);
     return;
   }
