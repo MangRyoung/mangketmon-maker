@@ -255,8 +255,11 @@ window.MKM_STORE = (() => {
             if (status === 'SUBSCRIBED') {
               st.subs++;
               resync();
-            } /* 처음 읽은 뒤 구독이 붙기까지 사이의 남의 변경도 잡는다 (점검 6-5) — 10-23 부터는 그 사이 바뀐 행만 */
-            else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+            } /* 처음 읽은 뒤 구독이 붙기까지 사이의 남의 변경도 잡는다 (점검 6-5) — 10-23 부터는 그 사이 바뀐 행만 */ else if (
+              status === 'CHANNEL_ERROR' ||
+              status === 'TIMED_OUT' ||
+              status === 'CLOSED'
+            ) {
               setState('off', 'realtime_' + status.toLowerCase());
               if (st.err) st.err(Object.assign(new Error('realtime ' + status), { code: 'unavailable' }));
             }

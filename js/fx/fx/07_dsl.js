@@ -548,9 +548,8 @@
           } else if ((m = w.match(/^알그룹[:：]?(.+)$/))) {
             op.eg = m[1];
             words.splice(i, 1);
-          }
-          /* 11-08 기술: · 상대타입: · 명중×N / 11-09 상태: · 상대상태: · 날씨: · 필드: · HP≤a/b · 반동기 · 아군공격 / 11-09 감우 54: 공통 조건 토큰(condTok) · 위력 =N (고정 위력) */
-          else if ((m = w.match(/^명중[×x*](\d+(?:\.\d+)?)$/))) {
+          } else if ((m = w.match(/^명중[×x*](\d+(?:\.\d+)?)$/))) {
+            /* 11-08 기술: · 상대타입: · 명중×N / 11-09 상태: · 상대상태: · 날씨: · 필드: · HP≤a/b · 반동기 · 아군공격 / 11-09 감우 54: 공통 조건 토큰(condTok) · 위력 =N (고정 위력) */
             op.acc = +m[1];
             words.splice(i, 1);
           } else if ((m = w.match(/^(?:위력)?=(\d+)$/))) {
@@ -1129,8 +1128,8 @@
               op.htg = q[1]
                 .split(/[,·]/)
                 .map(y => y.trim())
-                .filter(Boolean); /* 11-23 조건 명중 태그:베기 */
-            else if (x === '단일기') op.hsg = 1;
+                .filter(Boolean);
+            /* 11-23 조건 명중 태그:베기 */ else if (x === '단일기') op.hsg = 1;
             else if (x === '전체기') op.hsg = 2;
             else if (x === '공격') op.hat = 1;
             else if (x === '상대') op.hfo = 1;

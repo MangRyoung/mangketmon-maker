@@ -651,8 +651,7 @@
               stop = true;
             }
             break;
-          } /* 11-10 조건 토큰 줄 (상대 = 맞은 대상 · 없으면 정면) */
-          else if (op.c === 'hp_le') ok = self.hp.cur <= frac(self.hp.max, op.frac);
+          } /* 11-10 조건 토큰 줄 (상대 = 맞은 대상 · 없으면 정면) */ else if (op.c === 'hp_le') ok = self.hp.cur <= frac(self.hp.max, op.frac);
           if (!ok) {
             L.push(`「${name}」 조건(${op.c === 'ally_fainted' ? '빈사 상태인 아군' : 'HP ' + op.frac + ' 이하'})을 만족하지 않아 발동하지 않았다`);
             stop = true;

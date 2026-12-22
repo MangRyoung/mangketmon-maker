@@ -2069,8 +2069,7 @@ window.OM_FX = (() => {
               stop = true;
             }
             break;
-          } /* 11-10 조건 토큰 줄 (상대 = 맞은 대상 · 없으면 정면) */
-          else if (op.c === 'hp_le') ok = self.hp.cur <= frac(self.hp.max, op.frac);
+          } /* 11-10 조건 토큰 줄 (상대 = 맞은 대상 · 없으면 정면) */ else if (op.c === 'hp_le') ok = self.hp.cur <= frac(self.hp.max, op.frac);
           if (!ok) {
             L.push(`「${name}」 조건(${op.c === 'ally_fainted' ? '빈사 상태인 아군' : 'HP ' + op.frac + ' 이하'})을 만족하지 않아 발동하지 않았다`);
             stop = true;
@@ -8068,9 +8067,8 @@ window.OM_FX = (() => {
           } else if ((m = w.match(/^알그룹[:：]?(.+)$/))) {
             op.eg = m[1];
             words.splice(i, 1);
-          }
-          /* 11-08 기술: · 상대타입: · 명중×N / 11-09 상태: · 상대상태: · 날씨: · 필드: · HP≤a/b · 반동기 · 아군공격 / 11-09 감우 54: 공통 조건 토큰(condTok) · 위력 =N (고정 위력) */
-          else if ((m = w.match(/^명중[×x*](\d+(?:\.\d+)?)$/))) {
+          } else if ((m = w.match(/^명중[×x*](\d+(?:\.\d+)?)$/))) {
+            /* 11-08 기술: · 상대타입: · 명중×N / 11-09 상태: · 상대상태: · 날씨: · 필드: · HP≤a/b · 반동기 · 아군공격 / 11-09 감우 54: 공통 조건 토큰(condTok) · 위력 =N (고정 위력) */
             op.acc = +m[1];
             words.splice(i, 1);
           } else if ((m = w.match(/^(?:위력)?=(\d+)$/))) {
@@ -8649,8 +8647,8 @@ window.OM_FX = (() => {
               op.htg = q[1]
                 .split(/[,·]/)
                 .map(y => y.trim())
-                .filter(Boolean); /* 11-23 조건 명중 태그:베기 */
-            else if (x === '단일기') op.hsg = 1;
+                .filter(Boolean);
+            /* 11-23 조건 명중 태그:베기 */ else if (x === '단일기') op.hsg = 1;
             else if (x === '전체기') op.hsg = 2;
             else if (x === '공격') op.hat = 1;
             else if (x === '상대') op.hfo = 1;
