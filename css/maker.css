@@ -8,8 +8,8 @@ html,body{margin:0;min-height:100%;background:#E9EDF2}
   --tag-bg:#E3EAF5;--tag-ink:#25446F;
   --g-s:#C8362B;--g-aaa:#B4471E;--g-aa:#C46A12;--g-a:#B08800;--g-b:#2E8A4F;--g-c:#2B6CB4;--g-d:#6A6FA8;--g-e:#8D97A6;
   --shadow:0 1px 2px rgba(20,30,45,.06),0 4px 14px rgba(20,30,45,.06);
-  --display:"Do Hyeon","IBM Plex Sans KR","Malgun Gothic",sans-serif;
-  --body:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
+  --display:"OM Head","Pretendard","IBM Plex Sans KR","Malgun Gothic",sans-serif;
+  --body:"Pretendard","IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
   --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #mk{
