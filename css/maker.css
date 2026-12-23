@@ -1000,6 +1000,8 @@ html[data-vt] #mk .pk .ph>.pmain::before{content:"";position:absolute;z-index:-1
 #mk .tfold.open>.tfh.ftile .fbot{flex-direction:row;align-items:center}
 #mk .tfold.open>.tfh.ftile .flist{display:none}
 #mk .tfold.open>.tfh.ftile .facts{flex-wrap:nowrap}
+/* 12-23 디자인 재검토: 휴대폰에서 펼친 폴더의 단추 줄이 오른쪽으로 잘렸다(🗑 가 화면 밖) → 좁은 화면에서는 아랫줄로 넘긴다 */
+@media (max-width:760px){#mk .tfold.open>.tfh.ftile .facts{flex:1 1 auto;min-width:0;flex-wrap:wrap}}
 #mk .tfold.open>.tfh.ftile .facts>.btn[data-act=addTin]{flex:none}
 #mk .tfold.open>.tfh.ftile .facts2{flex:none}
 /* 지시 체계 칩: 눌러서 항목마다 계열 바꾸기 (10-23) */
