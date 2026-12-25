@@ -13626,6 +13626,13 @@ function tuneAutoBox(p, D) {
 function tuneHead(title, sub, resetKey, D) {
   return `<div class="thead"><b>${title}</b>${sub ? `<span class="small muted">${esc(sub)}</span>` : ''}<span class="sp"></span>${resetKey ? `<button type="button" class="btn sm ghost" data-act="tuneReset" ${D} data-k="${resetKey}">기본으로</button>` : ''}</div>`;
 }
+/* 12-25 망령 「상태변화는 아이콘은?」: 상태 DB 의 그림(웹툴과 같은 것)을 줄과 요약 꼬리표에. 가리키면 상태 설명이 뜬다 */
+function tuneStIco(ko) {
+  const en = (TUNE_ST.find(r => r[0] === ko) || [])[1];
+  const st = (((window.OM_DB || {}).states || {}).st || {})[en] || {};
+  const src = stIcon(st.img || (en ? en + '.webp' : ''));
+  return src ? `<img class="tsti" src="${esc(src)}" alt="" title="${esc((st.desc || []).join('\n'))}" loading="lazy">` : '';
+}
 function tuneStRow(p, T, D, row) {
   const [ko, en, n, d, kind] = row;
   const tu = T.st.find(x => x.st === ko);
@@ -13638,7 +13645,7 @@ function tuneStRow(p, T, D, row) {
     v =>
       `<button type="button" class="${v === own ? 'on' : v === fin ? 'cur' : ''}" data-act="tuneSet" ${K} data-v="${v}" aria-pressed="${v === own}">${v}</button>`
   ).join('');
-  return `<div class="tst k-${kind}${own ? ' mod' : ''}"><div class="tstn"><b>${esc(ko)}</b><span class="small muted">${kind} · 기본 ${base}</span>${src ? `<span class="small tsrc">『${esc(src.name)}』 ${src.n}/${src.d}</span>` : ''}</div>
+  return `<div class="tst k-${kind}${own ? ' mod' : ''}"><div class="tstn">${tuneStIco(ko)}<b>${esc(ko)}</b><span class="small muted">${kind} · 기본 ${base}</span>${src ? `<span class="small tsrc">『${esc(src.name)}』 ${src.n}/${src.d}</span>` : ''}</div>
    <div class="tseg tq">${quick}<input class="mono" data-tunest="${esc(ko)}" ${D} value="${esc(own && !TUNE_QUICK.includes(own) ? own : '')}" placeholder="직접" inputmode="numeric" aria-label="${esc(ko)} 비율 직접 적기"></div>
    <div class="tfin mono"><b>${esc(fin)}</b>${own ? `<button type="button" class="btn sm ghost danger" data-act="tuneSet" ${K} data-v="" aria-label="${esc(ko)} 기본으로">✕</button>` : ''}</div></div>`;
 }
@@ -13676,9 +13683,10 @@ function tuneItemBox(p, T, D) {
   ${base ? `<div class="row tbar"><button class="btn sm" data-act="tuneItemCopy" ${D}>DB 구문 가져와 고치기</button></div>` : ''}</section>`;
 }
 /* 12-25: 탭 맨 위 한 줄 — 지금 이 포켓몬에 걸린 조정을 한눈에, 다른 포켓몬 것 가져오기 · 파티에 퍼뜨리기 · 모두 기본으로 */
-function tuneSumChips(t, p, T) {
+/* 꼬리표마다 이미 피한 HTML 조각을 돌려준다 */
+function tuneSumChips(p, T) {
   const c = T.crit;
-  const L = T.st.map(x => `${x.st} ${x.v}`);
+  const L = T.st.map(x => tuneStIco(x.st) + esc(`${x.st} ${x.v}`));
   if (T.item.trim()) L.push('소지품 구문');
   if (Object.keys(c).length)
     L.push(
@@ -13687,20 +13695,20 @@ function tuneSumChips(t, p, T) {
           c.tbl ? (CRIT_TBL.find(r => r[0] === String(c.tbl)) || CRIT_TBL[0])[1] : '',
           +c.add ? '랭크 +' + +c.add : '',
           +c.guard ? '방호 ' + +c.guard : '',
-          c.dmg ? '×' + c.dmg : '',
+          c.dmg ? '×' + esc(c.dmg) : '',
           c.sure ? '언제나' : '',
           c.never ? '안 맞음' : ''
         ]
           .filter(Boolean)
           .join(' · ')
     );
-  if (dexOwn(p)) L.push('해석 차단 ' + dexName(p.dexFw));
+  if (dexOwn(p)) L.push('해석 차단 ' + esc(dexName(p.dexFw)));
   return L;
 }
 function tuneSumBar(t, p, T, D) {
-  const L = tuneSumChips(t, p, T);
+  const L = tuneSumChips(p, T);
   const others = (t.pokemon || []).filter(q => q !== p && tuneCount(q));
-  return `<div class="tsum"><div class="tsumc">${L.length ? L.map(x => `<span class="tchip">${esc(x)}</span>`).join('') : '<span class="small faint">조정한 것이 없다 — 모두 룰 기본값</span>'}</div>
+  return `<div class="tsum"><div class="tsumc">${L.length ? L.map(x => `<span class="tchip">${x}</span>`).join('') : '<span class="small faint">조정한 것이 없다 — 모두 룰 기본값</span>'}</div>
   <div class="row tsumb">${others.length ? `<select data-tunefrom="${p.id}" aria-label="가져올 포켓몬">${others.map(q => `<option value="${esc(q.id)}">${esc(q.name || '(이름 없음)')} (${tuneCount(q)})</option>`).join('')}</select><button type="button" class="btn sm" data-act="tuneCopy" ${D}>가져오기</button>` : ''}${L.length && (t.pokemon || []).length > 1 ? `<button type="button" class="btn sm" data-act="tuneSpread" ${D} title="상태 변화 · 급소 규칙 · 해석 차단을 이 트레이너의 다른 포켓몬에게도 넣는다">파티 전체에 넣기</button>` : ''}${L.length ? `<button type="button" class="btn sm ghost danger" data-act="tuneReset" ${D} data-k="all">모두 기본으로</button>` : ''}</div></div>`;
 }
 /* 포켓몬 사이에 옮기는 것은 상태 변화 · 급소 규칙 · 해석 차단뿐 (소지품 구문은 그 소지품에 묶여 있어 안 옮긴다) */

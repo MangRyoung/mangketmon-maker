@@ -803,7 +803,9 @@ html.modal-on #mk{overflow:hidden}
 #mk .tune .tst.k-대미지{border-left-color:var(--warn)}
 #mk .tune .tst.k-흡수{border-left-color:var(--blue)}
 #mk .tune .tst.mod{background:var(--accent-soft)}
-#mk .tune .tstn{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline;min-width:0}
+#mk .tune .tstn{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center;min-width:0}
+#mk .tune .tsti{width:26px;height:26px;object-fit:contain;flex:none}
+#mk .tune .tchip .tsti{width:16px;height:16px;margin-right:4px;vertical-align:-3px}
 #mk .tune .tsrc{color:var(--blue)}
 #mk .tune .tq input{width:64px;min-height:28px;padding:2px 6px;font-size:12.5px}
 #mk .tune .tfin{display:flex;align-items:center;justify-content:flex-end;gap:4px;font-size:14px}
