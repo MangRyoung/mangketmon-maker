@@ -533,8 +533,10 @@ window.OM_FX = (() => {
         const cs = condStr(e).trim();
         return `기술의 추가 효과를 받지 않는다${cs ? ' (' + cs + ')' : ''}`;
       }
-      case 'redirect':
-        return `${f || '단일 대상 기술'}의 대상을 자신으로`;
+      case 'redirect': {
+        const cs = condStr(e).trim();
+        return `${f || '단일 대상 기술'}의 대상을 자신으로${cs ? ' (' + cs + ')' : ''}`;
+      }
       case 'noredirect':
         return `${f ? f + '의 ' : ''}${e.sure ? '필중기의 ' : ''}기술의 대상을 바꾸는 효과(끌어오기 · 날따름)를 무시`;
       case 'bounce': {

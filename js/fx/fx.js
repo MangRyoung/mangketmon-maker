@@ -534,8 +534,10 @@ window.OM_FX = (() => {
         const cs = condStr(e).trim();
         return `기술의 추가 효과를 받지 않는다${cs ? ' (' + cs + ')' : ''}`;
       }
-      case 'redirect':
-        return `${f || '단일 대상 기술'}의 대상을 자신으로`;
+      case 'redirect': {
+        const cs = condStr(e).trim();
+        return `${f || '단일 대상 기술'}의 대상을 자신으로${cs ? ' (' + cs + ')' : ''}`;
+      }
       case 'noredirect':
         return `${f ? f + '의 ' : ''}${e.sure ? '필중기의 ' : ''}기술의 대상을 바꾸는 효과(끌어오기 · 날따름)를 무시`;
       case 'bounce': {
@@ -1459,6 +1461,20 @@ window.OM_FX = (() => {
   /* 11-18 망령 「맥 콘 글린의 환상 ①「필드 : 미스트필드」일 때 필드 위의 모든 포켓몬의 「회복」「드레인」 효과가 발동하지 않는다」: 그 글을 가진 포켓몬이 필드 위에 있고 그 필드면 '누구 『효과』', 아니면 '' (kind: heal · drain) — 웹툴 items · field · battle_ui 도 이것을 본다 */
   const NOHEAL_RE =
     /「필드\s*[:：]\s*([^」]+)」\s*(?:일|인)\s*때\s*필드\s*위의\s*모든\s*포켓몬의\s*((?:「(?:회복|드레인)」\s*(?:과|와|,|·)?\s*)+)효과가\s*발동하지\s*않는다/;
+  /* 12-25 망령 (로버트 피츠로이 『기상함장의 경보』 「상대를 「폭풍경보」 상태로 만들 때 자신의 「특방」으로 계산한다」):
+    예고 공격도 「위력 ×1 계산:특방 기술:폭풍경보」 줄을 본다 — 맞는 줄이 없으면 그 기술의 공격 · 특공(ak) */
+  function futureStat(self, mv, md, ak) {
+    const q = {
+      move: mv,
+      types: md.typeEn ? [md.typeEn] : [],
+      tags: md.tags || [],
+      cat: ak === 'attack' ? '물리' : '특수',
+      pow: +md.pow || 0,
+      eff: 1,
+      single: true
+    };
+    return calcStatOf(self, null, q, 'as') || ak;
+  }
   function noHeal(m, kind, b0) {
     const b = b0 || RUNB || (((window.OM_APP || {}).ST || {}).state || {}).battle || {};
     /* 11-25 망령 「익스펜션 다 고쳐」: 익스펜션 : 독 「「정면」의 「HP」가 회복되지 않는다」 — 맞은편 진영 같은 에리어에 그 포텐셜을 가진 포켓몬이 나와 있으면 (회복 · 드레인 모두) */
@@ -3014,7 +3030,8 @@ window.OM_FX = (() => {
             (/공격/.test(String(md.atk || '')) && !/특공/.test(String(md.atk || ''))) || /「공격」/.test(((stDB()[en] || {}).desc || [])[0] || '')
               ? 'attack'
               : 'specialattack';
-          const SI = { attack: 1, specialattack: 3 };
+          const sk = futureStat(self, mv, md, ak);
+          const SI = { attack: 1, defense: 2, specialattack: 3, specialdefense: 4, speed: 5 };
           for (const m of ts) {
             const st = m.states || {};
             const had = FUTURE.find(k => st[k]);
@@ -3029,7 +3046,7 @@ window.OM_FX = (() => {
               by: self.name,
               byId: self.id,
               area: self.side + '_' + self.entry,
-              A: +((self.stats || [])[SI[ak]] || 0),
+              A: +((self.stats || [])[SI[sk]] || 0),
               akey: ak,
               lv: +self.lv || 50,
               pw: +op.pow || +md.pow || 120,
@@ -3038,9 +3055,7 @@ window.OM_FX = (() => {
               atkTypes: typesOf(self),
               turn: +b.turn || 0
             };
-            L.push(
-              `${m.name} 「${mv}」 예고 — 다음 턴 종료 때 ${self.name}의 ${ak === 'attack' ? '공격' : '특공'} ${m.futRsv.A}로 덮친다 (교대하면 사라짐)`
-            );
+            L.push(`${m.name} 「${mv}」 예고 — 다음 턴 종료 때 ${self.name}의 ${STAT_KO[sk] || sk} ${m.futRsv.A}로 덮친다 (교대하면 사라짐)`);
           }
           break;
         }
@@ -5047,7 +5062,8 @@ window.OM_FX = (() => {
       if (hasCond(e) || e.pc) continue;
       if (e.kind === kind || (e.kind === '' && kind !== 'switch' && kind !== 'freesw')) return e.name;
     }
-    return '';
+    const hit = noindHit(m, kind); /* 12-25 조건이 붙은 줄(자진설치:오로라베일 …)이 막았을 때도 이름을 적는다 */
+    return (hit && hit.name) || '';
   }
   /* 10-22 망령: 포켓몬마다 상태 변화 사양 바꾸기 — 시트(포텐셜 · 전용 · 특성 · 소지품)에 적어 둔 것만, 배틀 중엔 손대지 않는다.
     ① 효과 글: 『수선녀의 요술』 「아쿠아링」에 의한 회복량을 강화(1/8 → 1/6)한다 처럼 「상태」 … (a/b → c/d)
@@ -7070,8 +7086,30 @@ window.OM_FX = (() => {
     return ((m && m.fx && m.fx.mods) || []).filter(e => e.next && e.uses !== 0 && !itemOff(m, e));
   }
   /* 11-28: oth = 그 기술의 대상(있으면) — 상대특성 · 상대타입 같은 상대 조건 우선도 (웹툴 순서 열쇠가 고른 대상을 넘긴다) */
+  /* 12-25 망령 (로버트 피츠로이 『웨더 쉽』 「②【지원】/『항법술』로 내보내는 「안개제거」의 「우선도 : +1」」):
+    【지원】이면 볼 안에 있을 때, 아니면 필드 위일 때 — 같은 트레이너의 포켓몬이 그 포텐셜의 기능 확장으로 낸 그 기술에만 */
+  const EXT_PRIO_RE = /『([^』]+)』\s*(?:으로|로)\s*내보내는\s*「([^」]+)」\s*(?:기술)?의\s*「\s*우선도\s*:\s*([+\-]\d+)\s*」/;
+  function extPrioOf(m, mv) {
+    const via = mv && mv.ext && mv.ext.pot;
+    if (!via || !m) return 0;
+    const nq = x => String(x || '').replace(/[『』\s]/g, '');
+    const B0 = RUNB || (((window.OM_APP || {}).ST || {}).state || {}).battle || {};
+    let sum = 0;
+    for (const x of Object.values(B0.mons || {})) {
+      if (!x || x.tid !== m.tid || !(x.hp && x.hp.cur > 0)) continue;
+      for (const p of [...(x.pots || []), x.excl, ...(x.exclX || [])]) {
+        if (!p || (x.potOff && x.potOff[p.name])) continue;
+        for (const seg of String(p.eff || '').split(/(?=[①②③④⑤])/)) {
+          const r = seg.match(EXT_PRIO_RE);
+          if (!r || nq(r[1]) !== nq(via) || nq(r[2]) !== nq(mv.name)) continue;
+          if (!!x.entry === !/【\s*지원\s*】/.test(seg)) sum += +r[3];
+        }
+      }
+    }
+    return sum;
+  }
   function prioOf(m, mv, oth) {
-    let p = +(mv && mv.prio) || 0;
+    let p = (+(mv && mv.prio) || 0) + extPrioOf(m, mv);
     let set = null;
     const t = curTurn();
     {
@@ -9053,14 +9091,19 @@ window.OM_FX = (() => {
           },
           has('필중기') ? { sure: 1 } : {}
         );
-      case '끌어오기':
-        return {
+      /* 12-25 망령 (로버트 피츠로이 『기상함장의 항로』 「이번 턴 「해일예보」 상태인 상대가 내보내는 공격의 대상을 자신으로 변경한다」):
+        「끌어오기 공격 상대상태:해일예보 이번턴」 — 상대 = 그 기술을 내보내는 쪽 · 공격 = 물리 · 특수 */
+      case '끌어오기': {
+        const op = {
           k: 'sp',
           sp: 'redirect',
           types: types(),
           tg: tagW(),
-          cat: has('변화기') ? '변화' : has('물리') ? '물리' : has('특수') ? '특수' : ''
+          cat: has('변화기') ? '변화' : has('물리') ? '물리' : has('특수') ? '특수' : has('공격') ? '공격' : ''
         };
+        for (let i = words.length - 1; i >= 0; i--) if (condTok(words[i], op)) words.splice(i, 1);
+        return op;
+      }
       case '반사': {
         /* 11-23 망령 「기술의 반사」 사양: 반사 [변화기|공격|물리|특수] [타입:벌레] [태그:X] [이번턴] — 분류 낱말이 없고 타입 · 태그만 있으면 그 기술 전부(변화기 · 공격), 아무것도 없으면 예전대로 변화기. 공격 기술의 반사는 웹툴이 「반사한 쪽의 능력치로 원래 쓴 포켓몬에게」 다시 계산한다 */ const ty =
             types(),
@@ -10029,7 +10072,7 @@ window.OM_FX = (() => {
                   (op.rng === 'single' ? ' 단일기' : op.rng === 'multi' ? ' 전체기' : '') +
                   (op.thisTurn ? ' 이번턴' : ''),
                 secimm: () => '추가효과면역' + T + G + condStr(op) + pmS(op),
-                redirect: () => '끌어오기' + T + G + (op.cat ? ' ' + (op.cat === '변화' ? '변화기' : op.cat) : ''),
+                redirect: () => '끌어오기' + T + G + (op.cat ? ' ' + (op.cat === '변화' ? '변화기' : op.cat) : '') + condStr(op),
                 noredirect: () => '끌어오기무시' + T + G + (op.cat ? ' ' + (op.cat === '변화' ? '변화기' : op.cat) : '') + (op.sure ? ' 필중기' : ''),
                 bounce: () =>
                   '반사' +

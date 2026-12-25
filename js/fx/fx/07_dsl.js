@@ -1435,14 +1435,19 @@
           },
           has('필중기') ? { sure: 1 } : {}
         );
-      case '끌어오기':
-        return {
+      /* 12-25 망령 (로버트 피츠로이 『기상함장의 항로』 「이번 턴 「해일예보」 상태인 상대가 내보내는 공격의 대상을 자신으로 변경한다」):
+        「끌어오기 공격 상대상태:해일예보 이번턴」 — 상대 = 그 기술을 내보내는 쪽 · 공격 = 물리 · 특수 */
+      case '끌어오기': {
+        const op = {
           k: 'sp',
           sp: 'redirect',
           types: types(),
           tg: tagW(),
-          cat: has('변화기') ? '변화' : has('물리') ? '물리' : has('특수') ? '특수' : ''
+          cat: has('변화기') ? '변화' : has('물리') ? '물리' : has('특수') ? '특수' : has('공격') ? '공격' : ''
         };
+        for (let i = words.length - 1; i >= 0; i--) if (condTok(words[i], op)) words.splice(i, 1);
+        return op;
+      }
       case '반사': {
         /* 11-23 망령 「기술의 반사」 사양: 반사 [변화기|공격|물리|특수] [타입:벌레] [태그:X] [이번턴] — 분류 낱말이 없고 타입 · 태그만 있으면 그 기술 전부(변화기 · 공격), 아무것도 없으면 예전대로 변화기. 공격 기술의 반사는 웹툴이 「반사한 쪽의 능력치로 원래 쓴 포켓몬에게」 다시 계산한다 */ const ty =
             types(),
@@ -2411,7 +2416,7 @@
                   (op.rng === 'single' ? ' 단일기' : op.rng === 'multi' ? ' 전체기' : '') +
                   (op.thisTurn ? ' 이번턴' : ''),
                 secimm: () => '추가효과면역' + T + G + condStr(op) + pmS(op),
-                redirect: () => '끌어오기' + T + G + (op.cat ? ' ' + (op.cat === '변화' ? '변화기' : op.cat) : ''),
+                redirect: () => '끌어오기' + T + G + (op.cat ? ' ' + (op.cat === '변화' ? '변화기' : op.cat) : '') + condStr(op),
                 noredirect: () => '끌어오기무시' + T + G + (op.cat ? ' ' + (op.cat === '변화' ? '변화기' : op.cat) : '') + (op.sure ? ' 필중기' : ''),
                 bounce: () =>
                   '반사' +

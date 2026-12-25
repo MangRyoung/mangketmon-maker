@@ -1018,7 +1018,8 @@
       if (hasCond(e) || e.pc) continue;
       if (e.kind === kind || (e.kind === '' && kind !== 'switch' && kind !== 'freesw')) return e.name;
     }
-    return '';
+    const hit = noindHit(m, kind); /* 12-25 조건이 붙은 줄(자진설치:오로라베일 …)이 막았을 때도 이름을 적는다 */
+    return (hit && hit.name) || '';
   }
   /* 10-22 망령: 포켓몬마다 상태 변화 사양 바꾸기 — 시트(포텐셜 · 전용 · 특성 · 소지품)에 적어 둔 것만, 배틀 중엔 손대지 않는다.
     ① 효과 글: 『수선녀의 요술』 「아쿠아링」에 의한 회복량을 강화(1/8 → 1/6)한다 처럼 「상태」 … (a/b → c/d)

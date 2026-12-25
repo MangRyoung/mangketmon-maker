@@ -7,6 +7,20 @@
   /* 11-18 망령 「맥 콘 글린의 환상 ①「필드 : 미스트필드」일 때 필드 위의 모든 포켓몬의 「회복」「드레인」 효과가 발동하지 않는다」: 그 글을 가진 포켓몬이 필드 위에 있고 그 필드면 '누구 『효과』', 아니면 '' (kind: heal · drain) — 웹툴 items · field · battle_ui 도 이것을 본다 */
   const NOHEAL_RE =
     /「필드\s*[:：]\s*([^」]+)」\s*(?:일|인)\s*때\s*필드\s*위의\s*모든\s*포켓몬의\s*((?:「(?:회복|드레인)」\s*(?:과|와|,|·)?\s*)+)효과가\s*발동하지\s*않는다/;
+  /* 12-25 망령 (로버트 피츠로이 『기상함장의 경보』 「상대를 「폭풍경보」 상태로 만들 때 자신의 「특방」으로 계산한다」):
+    예고 공격도 「위력 ×1 계산:특방 기술:폭풍경보」 줄을 본다 — 맞는 줄이 없으면 그 기술의 공격 · 특공(ak) */
+  function futureStat(self, mv, md, ak) {
+    const q = {
+      move: mv,
+      types: md.typeEn ? [md.typeEn] : [],
+      tags: md.tags || [],
+      cat: ak === 'attack' ? '물리' : '특수',
+      pow: +md.pow || 0,
+      eff: 1,
+      single: true
+    };
+    return calcStatOf(self, null, q, 'as') || ak;
+  }
   function noHeal(m, kind, b0) {
     const b = b0 || RUNB || (((window.OM_APP || {}).ST || {}).state || {}).battle || {};
     /* 11-25 망령 「익스펜션 다 고쳐」: 익스펜션 : 독 「「정면」의 「HP」가 회복되지 않는다」 — 맞은편 진영 같은 에리어에 그 포텐셜을 가진 포켓몬이 나와 있으면 (회복 · 드레인 모두) */
@@ -1562,7 +1576,8 @@
             (/공격/.test(String(md.atk || '')) && !/특공/.test(String(md.atk || ''))) || /「공격」/.test(((stDB()[en] || {}).desc || [])[0] || '')
               ? 'attack'
               : 'specialattack';
-          const SI = { attack: 1, specialattack: 3 };
+          const sk = futureStat(self, mv, md, ak);
+          const SI = { attack: 1, defense: 2, specialattack: 3, specialdefense: 4, speed: 5 };
           for (const m of ts) {
             const st = m.states || {};
             const had = FUTURE.find(k => st[k]);
@@ -1577,7 +1592,7 @@
               by: self.name,
               byId: self.id,
               area: self.side + '_' + self.entry,
-              A: +((self.stats || [])[SI[ak]] || 0),
+              A: +((self.stats || [])[SI[sk]] || 0),
               akey: ak,
               lv: +self.lv || 50,
               pw: +op.pow || +md.pow || 120,
@@ -1586,9 +1601,7 @@
               atkTypes: typesOf(self),
               turn: +b.turn || 0
             };
-            L.push(
-              `${m.name} 「${mv}」 예고 — 다음 턴 종료 때 ${self.name}의 ${ak === 'attack' ? '공격' : '특공'} ${m.futRsv.A}로 덮친다 (교대하면 사라짐)`
-            );
+            L.push(`${m.name} 「${mv}」 예고 — 다음 턴 종료 때 ${self.name}의 ${STAT_KO[sk] || sk} ${m.futRsv.A}로 덮친다 (교대하면 사라짐)`);
           }
           break;
         }

@@ -1890,8 +1890,30 @@
     return ((m && m.fx && m.fx.mods) || []).filter(e => e.next && e.uses !== 0 && !itemOff(m, e));
   }
   /* 11-28: oth = 그 기술의 대상(있으면) — 상대특성 · 상대타입 같은 상대 조건 우선도 (웹툴 순서 열쇠가 고른 대상을 넘긴다) */
+  /* 12-25 망령 (로버트 피츠로이 『웨더 쉽』 「②【지원】/『항법술』로 내보내는 「안개제거」의 「우선도 : +1」」):
+    【지원】이면 볼 안에 있을 때, 아니면 필드 위일 때 — 같은 트레이너의 포켓몬이 그 포텐셜의 기능 확장으로 낸 그 기술에만 */
+  const EXT_PRIO_RE = /『([^』]+)』\s*(?:으로|로)\s*내보내는\s*「([^」]+)」\s*(?:기술)?의\s*「\s*우선도\s*:\s*([+\-]\d+)\s*」/;
+  function extPrioOf(m, mv) {
+    const via = mv && mv.ext && mv.ext.pot;
+    if (!via || !m) return 0;
+    const nq = x => String(x || '').replace(/[『』\s]/g, '');
+    const B0 = RUNB || (((window.OM_APP || {}).ST || {}).state || {}).battle || {};
+    let sum = 0;
+    for (const x of Object.values(B0.mons || {})) {
+      if (!x || x.tid !== m.tid || !(x.hp && x.hp.cur > 0)) continue;
+      for (const p of [...(x.pots || []), x.excl, ...(x.exclX || [])]) {
+        if (!p || (x.potOff && x.potOff[p.name])) continue;
+        for (const seg of String(p.eff || '').split(/(?=[①②③④⑤])/)) {
+          const r = seg.match(EXT_PRIO_RE);
+          if (!r || nq(r[1]) !== nq(via) || nq(r[2]) !== nq(mv.name)) continue;
+          if (!!x.entry === !/【\s*지원\s*】/.test(seg)) sum += +r[3];
+        }
+      }
+    }
+    return sum;
+  }
   function prioOf(m, mv, oth) {
-    let p = +(mv && mv.prio) || 0;
+    let p = (+(mv && mv.prio) || 0) + extPrioOf(m, mv);
     let set = null;
     const t = curTurn();
     {
