@@ -108,7 +108,7 @@ function refreshAll() {
   stApply();
   if (S.ui.tab === 'rule') {
     const f = $('#ruleFrame');
-    if (f && !f.getAttribute('src')) f.src = 'rulebook.html?v=202612221610ka';
+    if (f && !f.getAttribute('src')) f.src = 'rulebook.html?v=202612252130tt';
     requestAnimationFrame(fitLog);
     return;
   }

@@ -1707,6 +1707,31 @@ function abKindChip(r) {
   const k = abKind(r);
   return k === 'gm' ? '<span class="kindb abk-gm">GM 전용</span>' : k === 'old' ? '<span class="kindb abk-old">올타 전용</span>' : '';
 }
+/* 12-25 망령 「앞으로 특성으로 3중 타입 조합할 때 물 · 강철 · 드래곤 · 비행 · 고스트 · 전기 · 페어리 중 둘 이상 있으면 소켓 +0.5로 취급」 */
+const TRIPLE_TYPE_SOCK = { types: ['물', '강철', '드래곤', '비행', '고스트', '전기', '페어리'], need: 2, add: 0.5 };
+/* 특성이 자신에게 더하는 타입 (금속질 · 수생 · 그린실드 …). 없으면 '' */
+function abAddedType(p) {
+  const row = idx.abil && idx.abil.get(p.ability);
+  const m = String((row && row[2]) || '').match(/자신(?:에게\s*「타입\s*:\s*|의\s*타입에\s*「)([가-힣]+)」(?:을|를)\s*추가/);
+  return m ? m[1] : '';
+}
+/* 3타입 특별 룰: 특성이 더한 타입까지 세 타입이고 그중 표의 타입이 둘 이상이면 {add, types}, 아니면 null */
+function tripleTypeSock(p) {
+  const added = abAddedType(p);
+  if (!added) return null;
+  const own = [...new Set([p.t1, p.t2, p.t3, added].flatMap(tyParts))];
+  const hit = own.filter(x => TRIPLE_TYPE_SOCK.types.includes(x));
+  return own.length >= 3 && hit.length >= TRIPLE_TYPE_SOCK.need ? { add: TRIPLE_TYPE_SOCK.add, types: hit } : null;
+}
+/* 화면에 붙이는 까닭 글 — 특성 소켓을 직접 적었으면 룰이 안 걸리니 빈칸 */
+function tripleTypeNote(p) {
+  const triple = nz(p.abSockOv) ? null : tripleTypeSock(p);
+  return triple ? ` · 3타입 룰 +${triple.add} (${triple.types.join(' · ')})` : '';
+}
+/* 특성 단추 옆 소켓 글 — 3타입 룰이 걸리면 「1 → 1.5」 (까닭은 아래 설명 상자의 tripleTypeNote) */
+function abSockLabel(p, row) {
+  return `소켓 ${esc(row[0])}${tripleTypeNote(p) ? ` → <b>${abSock(p)}</b>` : ''}`;
+}
 function abSock(p) {
   /* 11-03 망령 「특성 소켓을 지정할 수 있는 옵션이 없다」: 시트에 직접 적은 특성 소켓(abSockOv)이 DB 값보다 우선 — DB 에 없는 오리지널 특성도 */ const ov =
     String(p.abSockOv ?? '').trim();
@@ -1728,7 +1753,8 @@ function abSock(p) {
       if (ts.length && (!nul.some(t => ts.includes(t)) || nul.some(t => tyMult(t, ts) > 1))) return 2;
     }
   }
-  return v !== '' && !isNaN(+v) ? +v : null;
+  const triple = tripleTypeSock(p);
+  return v !== '' && !isNaN(+v) ? +v + (triple ? triple.add : 0) : null;
 }
 const hasPotName = (p, re) => (p.pots || []).some(n => n && re.test(n));
 /* 10-26 망령: 소켓 보너스 — 전용 · 포텐셜 · 특성 글에 「특성」「기술」 소켓에 「+0.5」 같은 문장이 있으면 자동으로 읽고, 칸에 직접 적으면 그 값이 우선. {ab, mv, src:[…]} */
@@ -2489,7 +2515,7 @@ function calcPanel(t, p, P) {
       -c.dual,
       c.dualOk ? `낮은 쪽 ${Math.min(c.b[1], c.b[3])}` : c.dualRaw ? `물리·특수기 각 1개 필요 (−${fmtN(c.dualRaw)})` : '해당 없음'
     ],
-    ['to', '특성 TO', c.toAdj, `TO ${c.to}${c.toBon ? ` (특성 ${c.toRaw} − 보너스 ${c.toBon})` : ''} / 기본 ${c.toBase}`]
+    ['to', '특성 TO', c.toAdj, `TO ${c.to}${c.toBon ? ` (특성 ${c.toRaw} − 보너스 ${c.toBon})` : ''} / 기본 ${c.toBase}${tripleTypeNote(p)}`]
   ];
   const pos = items.filter(x => x[0] !== 'dl' && x[2] > 0);
   const W = Math.max(cap, c.ct, 1);
@@ -13258,10 +13284,10 @@ function baseTab(t, ti, p, pi, P) {
    ${sizeSel(P, p, id)}
   </div>
   <div class="fgrid" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
-   <div class="lbl">특성<div class="abrow"><button class="pickbtn" data-act="pickAbil" data-i="${ti}" data-j="${pi}">${p.ability ? `<b>${esc(p.ability)}</b><span class="sp"></span><span class="faint small">${nz(p.abSockOv) ? `소켓 ${esc(p.abSockOv)} <span title="직접 지정 — DB ${ab ? esc(ab[0]) : '없음'}">(직접)</span>` : ab ? '소켓 ' + esc(ab[0]) : 'DB에 없음'}</span>` : '<span class="ph0">특성 검색…</span>'}</button><label class="absock small muted" title="이 포켓몬만 특성 소켓을 직접 정해요 (비우면 특성 DB 값). 계산 종족치의 특성 TO 에 들어가요">소켓${inp(P + '.abSockOv', p.abSockOv, { w: '48px', num: 1, ph: ab ? String(ab[0]) : '-' })}</label></div></div>
+   <div class="lbl">특성<div class="abrow"><button class="pickbtn" data-act="pickAbil" data-i="${ti}" data-j="${pi}">${p.ability ? `<b>${esc(p.ability)}</b><span class="sp"></span><span class="faint small">${nz(p.abSockOv) ? `소켓 ${esc(p.abSockOv)} <span title="직접 지정 — DB ${ab ? esc(ab[0]) : '없음'}">(직접)</span>` : ab ? abSockLabel(p, ab) : 'DB에 없음'}</span>` : '<span class="ph0">특성 검색…</span>'}</button><label class="absock small muted" title="이 포켓몬만 특성 소켓을 직접 정해요 (비우면 특성 DB 값). 계산 종족치의 특성 TO 에 들어가요">소켓${inp(P + '.abSockOv', p.abSockOv, { w: '48px', num: 1, ph: ab ? String(tripleTypeNote(p) ? abSock(p) : ab[0]) : '-' })}</label></div></div>
    <div class="lbl">소지품<button class="pickbtn" data-act="pickItem" data-i="${ti}" data-j="${pi}">${p.item ? `${itemIco(p.item)}<b>${esc(p.item)}</b>${ilockChip(p.item)}<span class="sp"></span><span class="faint small">${own ? '오리지널 · 시트에만' : it ? '소켓 ' + esc(it[5]) : 'DB에 없음'}</span>` : '<span class="ph0">소지품 검색…</span>'}</button></div>
   </div>
-  ${ab ? `<div class="effbox"><b>${esc(p.ability)}</b> ${rich(ab[2])}<span class="fxrow">${fxAutoBtn(p, 'trait', p.ability, ti, pi)}</span></div>` : p.ability ? `<div class="effbox">DB에 없는 특성입니다. ${ME.gm ? `<button class="btn sm" data-act="newAbil" data-i="${ti}" data-j="${pi}">이 이름으로 오리지널 특성 만들기 (DB)</button>` : '「DB」 탭의 특성 DB 에서 만든다.'}<span class="fxrow">${fxAutoBtn(p, 'trait', p.ability, ti, pi)}</span></div>` : ''}
+  ${ab ? `<div class="effbox"><b>${esc(p.ability)}</b> ${rich(ab[2])}<span class="faint">${esc(tripleTypeNote(p))}</span><span class="fxrow">${fxAutoBtn(p, 'trait', p.ability, ti, pi)}</span></div>` : p.ability ? `<div class="effbox">DB에 없는 특성입니다. ${ME.gm ? `<button class="btn sm" data-act="newAbil" data-i="${ti}" data-j="${pi}">이 이름으로 오리지널 특성 만들기 (DB)</button>` : '「DB」 탭의 특성 DB 에서 만든다.'}<span class="fxrow">${fxAutoBtn(p, 'trait', p.ability, ti, pi)}</span></div>` : ''}
   ${it ? `<div class="effbox">${itemIco(p.item)}<b>${esc(p.item)}</b> ${rich(it[4])} ${own ? `<span class="faint">· 오리지널 (이 포켓몬만)${it[3] === 'O' ? ' · 소모품' : ''}</span> <button class="btn sm" data-act="ownItem" data-i="${ti}" data-j="${pi}">수정</button>` : it[6] && it[6] !== '-' ? `<span class="faint">· ${esc(it[6])}</span>` : ''}<span class="fxrow">${fxAutoBtn(p, 'item', p.item, ti, pi)}</span></div>` : p.item ? `<div class="effbox"><b>${esc(p.item)}</b> DB에 없는 소지품입니다. <button class="btn sm" data-act="ownItem" data-i="${ti}" data-j="${pi}">이 포켓몬만 쓰는 오리지널로 효과 적기</button><span class="fxrow">${fxAutoBtn(p, 'item', p.item, ti, pi)}</span></div>` : ''}
   ${itemSlotsHtml(p, ti, pi)}
   ${formsHtml(t, ti, p, pi, P)}
@@ -14173,7 +14199,7 @@ function refreshAll() {
   stApply();
   if (S.ui.tab === 'rule') {
     const f = $('#ruleFrame');
-    if (f && !f.getAttribute('src')) f.src = 'rulebook.html?v=202612221610ka';
+    if (f && !f.getAttribute('src')) f.src = 'rulebook.html?v=202612252130tt';
     requestAnimationFrame(fitLog);
     return;
   }

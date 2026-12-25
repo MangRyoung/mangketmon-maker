@@ -980,6 +980,31 @@ function abKindChip(r) {
   const k = abKind(r);
   return k === 'gm' ? '<span class="kindb abk-gm">GM 전용</span>' : k === 'old' ? '<span class="kindb abk-old">올타 전용</span>' : '';
 }
+/* 12-25 망령 「앞으로 특성으로 3중 타입 조합할 때 물 · 강철 · 드래곤 · 비행 · 고스트 · 전기 · 페어리 중 둘 이상 있으면 소켓 +0.5로 취급」 */
+const TRIPLE_TYPE_SOCK = { types: ['물', '강철', '드래곤', '비행', '고스트', '전기', '페어리'], need: 2, add: 0.5 };
+/* 특성이 자신에게 더하는 타입 (금속질 · 수생 · 그린실드 …). 없으면 '' */
+function abAddedType(p) {
+  const row = idx.abil && idx.abil.get(p.ability);
+  const m = String((row && row[2]) || '').match(/자신(?:에게\s*「타입\s*:\s*|의\s*타입에\s*「)([가-힣]+)」(?:을|를)\s*추가/);
+  return m ? m[1] : '';
+}
+/* 3타입 특별 룰: 특성이 더한 타입까지 세 타입이고 그중 표의 타입이 둘 이상이면 {add, types}, 아니면 null */
+function tripleTypeSock(p) {
+  const added = abAddedType(p);
+  if (!added) return null;
+  const own = [...new Set([p.t1, p.t2, p.t3, added].flatMap(tyParts))];
+  const hit = own.filter(x => TRIPLE_TYPE_SOCK.types.includes(x));
+  return own.length >= 3 && hit.length >= TRIPLE_TYPE_SOCK.need ? { add: TRIPLE_TYPE_SOCK.add, types: hit } : null;
+}
+/* 화면에 붙이는 까닭 글 — 특성 소켓을 직접 적었으면 룰이 안 걸리니 빈칸 */
+function tripleTypeNote(p) {
+  const triple = nz(p.abSockOv) ? null : tripleTypeSock(p);
+  return triple ? ` · 3타입 룰 +${triple.add} (${triple.types.join(' · ')})` : '';
+}
+/* 특성 단추 옆 소켓 글 — 3타입 룰이 걸리면 「1 → 1.5」 (까닭은 아래 설명 상자의 tripleTypeNote) */
+function abSockLabel(p, row) {
+  return `소켓 ${esc(row[0])}${tripleTypeNote(p) ? ` → <b>${abSock(p)}</b>` : ''}`;
+}
 function abSock(p) {
   /* 11-03 망령 「특성 소켓을 지정할 수 있는 옵션이 없다」: 시트에 직접 적은 특성 소켓(abSockOv)이 DB 값보다 우선 — DB 에 없는 오리지널 특성도 */ const ov =
     String(p.abSockOv ?? '').trim();
@@ -1001,7 +1026,8 @@ function abSock(p) {
       if (ts.length && (!nul.some(t => ts.includes(t)) || nul.some(t => tyMult(t, ts) > 1))) return 2;
     }
   }
-  return v !== '' && !isNaN(+v) ? +v : null;
+  const triple = tripleTypeSock(p);
+  return v !== '' && !isNaN(+v) ? +v + (triple ? triple.add : 0) : null;
 }
 const hasPotName = (p, re) => (p.pots || []).some(n => n && re.test(n));
 /* 10-26 망령: 소켓 보너스 — 전용 · 포텐셜 · 특성 글에 「특성」「기술」 소켓에 「+0.5」 같은 문장이 있으면 자동으로 읽고, 칸에 직접 적으면 그 값이 우선. {ab, mv, src:[…]} */
@@ -1762,7 +1788,7 @@ function calcPanel(t, p, P) {
       -c.dual,
       c.dualOk ? `낮은 쪽 ${Math.min(c.b[1], c.b[3])}` : c.dualRaw ? `물리·특수기 각 1개 필요 (−${fmtN(c.dualRaw)})` : '해당 없음'
     ],
-    ['to', '특성 TO', c.toAdj, `TO ${c.to}${c.toBon ? ` (특성 ${c.toRaw} − 보너스 ${c.toBon})` : ''} / 기본 ${c.toBase}`]
+    ['to', '특성 TO', c.toAdj, `TO ${c.to}${c.toBon ? ` (특성 ${c.toRaw} − 보너스 ${c.toBon})` : ''} / 기본 ${c.toBase}${tripleTypeNote(p)}`]
   ];
   const pos = items.filter(x => x[0] !== 'dl' && x[2] > 0);
   const W = Math.max(cap, c.ct, 1);
