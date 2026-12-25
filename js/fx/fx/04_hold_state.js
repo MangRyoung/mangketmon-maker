@@ -469,8 +469,19 @@
     }
     return op;
   }
+  /* 랭크를 올리는 중첩 효과(투혼룡의 기세 「C : +1」 …)가 글의 최대 횟수를 다 썼는가. 안 썼으면 한 번 세어 둔다 (m.fx.rkn — 필드를 떠나거나 랭크가 초기화되면 처음부터) */
+  function rankStackFull(m, op, src) {
+    if (!RUNSTK || op.k !== 'rank' || op.mirror || op.temp || op.mode === 'set') return false;
+    const F = fx(m);
+    const key = [src, ...Object.keys(op.stats || {})].join('|');
+    const n = +(F.rkn || {})[key] || 0;
+    if (n >= RUNSTK) return true;
+    F.rkn = Object.assign({}, F.rkn, { [key]: n + 1 });
+    return false;
+  }
   function applyStats(m, op, self, name) {
     const L = [];
+    if (rankStackFull(m, op, name + ' ← ' + self.name)) return [`${m.name} 「${name}」 — 중첩 ${RUNSTK}/${RUNSTK}, 더 쌓이지 않는다`];
     const rr = rankRandSwap(m, op, self, name);
     if (rr) {
       op = rr.op;
@@ -540,8 +551,9 @@
         /* 10-26 망령: 같은 출처(같은 효과 ← 같은 포켓몬)의 같은 능력 배율은 겹치지 않는다 — 상시 · 고유를 다시 눌러 0.75×0.75 가 되던 것 */ {
           const F0 = fx(m);
           const e0 = F0.mults.find(x => x.key === name + ' ← ' + self.name);
-          if (e0 && e0.stats && e0.stats[k] != null && !RUNSTK) {
-            L.push(`${m.name} 「${name}」 ${STAT_KO[k]} 배율은 이미 걸려 있다`);
+          const n0 = e0 && e0.stats && e0.stats[k] != null ? +(e0.cnt || {})[k] || 1 : 0;
+          if (n0 && n0 >= (RUNSTK || 1)) {
+            L.push(`${m.name} 「${name}」 ${STAT_KO[k]} 배율은 ${RUNSTK ? `중첩 ${n0}/${RUNSTK}, 더 쌓이지 않는다` : '이미 걸려 있다'}`);
             continue;
           }
         }
@@ -559,7 +571,13 @@
           e = { key, name, stats: {}, temp: !!op.temp };
           F.mults.push(e);
         }
+        const had = e.stats[k] != null;
         e.stats[k] = Math.round((+e.stats[k] || 1) * v * 1000) / 1000;
+        if (RUNSTK) {
+          e.cnt = e.cnt || {};
+          e.cnt[k] = (+e.cnt[k] || (had ? 1 : 0)) + 1;
+          parts.push(`중첩 ${e.cnt[k]}/${RUNSTK}`);
+        }
       }
     }
     if (parts.length) L.push(`${m.name} 「${name}」 ${parts.join(' · ')}${op.temp ? ' (턴 종료까지)' : ''}`);

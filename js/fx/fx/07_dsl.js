@@ -2611,6 +2611,8 @@
     remove,
     removeAll,
     removeByName,
+    stackCap,
+    stackNow,
     timing,
     percentOf,
     percentBase,

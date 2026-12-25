@@ -352,6 +352,7 @@
       F.whiles = [];
     }
     delete F.wst;
+    delete F.rkn;
     /* 11-10 「동안」 효과도 같이 (특성 · 종족치는 아래에서 되돌림) */ if (F.bases && F.bases.length) {
       F.bases = [];
       baseSync(m);

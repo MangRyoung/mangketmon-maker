@@ -1421,7 +1421,7 @@ window.OM_FX = (() => {
   /* ctx: {b(사본), self(포켓몬), name(효과 이름), area?, pick(list,label)->mon, confirm(q)->bool, choose(labels,multi)->idx[]} */
   /* 지금 필드: run 중이면 그 사본을 본다 (필드의 상태이상 방어 · 매직룸) */
   let RUNB = null;
-  let RUNSTK = 0; /* 11-07: 이미 걸린 효과를 「중첩」으로 다시 걸 때(ctx.stack>1) 같은 출처 배율도 겹친다 */
+  let RUNSTK = 0; /* 11-07: 지금 도는 효과의 중첩 한도(stackOf). 2 이상이면 같은 출처 배율 · 랭크도 그 횟수까지 겹친다 */
   /* 11-18 망령 「맥 콘 글린의 환상 ①「필드 : 미스트필드」일 때 필드 위의 모든 포켓몬의 「회복」「드레인」 효과가 발동하지 않는다」: 그 글을 가진 포켓몬이 필드 위에 있고 그 필드면 '누구 『효과』', 아니면 '' (kind: heal · drain) — 웹툴 items · field · battle_ui 도 이것을 본다 */
   const NOHEAL_RE =
     /「필드\s*[:：]\s*([^」]+)」\s*(?:일|인)\s*때\s*필드\s*위의\s*모든\s*포켓몬의\s*((?:「(?:회복|드레인)」\s*(?:과|와|,|·)?\s*)+)효과가\s*발동하지\s*않는다/;
@@ -1612,13 +1612,13 @@ window.OM_FX = (() => {
     if (!self || itemsDead(self)) return '';
     return itemNames(self).find(it => EXT_ITEM[what] === it) || '';
   }
-  /* 이 효과의 중첩 한도: ctx.stack → 포켓몬 포텐셜 글 · 트레이너 고유 · 레디메이드 글의 【중첩 (N회)】. 없으면 1 */
-  function stackOf(self, name, ctx) {
-    if (ctx && +ctx.stack > 0) return +ctx.stack;
+  /* 중첩 한도로 읽는 글: 줄(①②…) 맨 앞 태그 묶음에 든 【중첩 (N회)】 만. 『X』이 【중첩 (3회)】일 때 · ①의 【중첩 (3회)】를 생략 처럼 다른 효과를 짚은 말은 한도가 아니다 */
+  const STACK_CAP = /(?:^|[\n①-⑳])\s*(?:【[^】]*】\s*)*【\s*중첩\s*[(:：]?\s*(\d+)\s*회\s*\)?\s*】/;
+  /* 12-25 망령 「중첩류들 최대수 읽게하고」: 효과 글에 적힌 최대 횟수. 포켓몬 포텐셜 글 → 트레이너 고유 → 레디메이드 글 차례로 보고, 적혀 있지 않으면 0 */
+  function stackCap(self, name) {
     const nm = String(name || '')
       .replace(/『|』/g, '')
       .trim();
-    const re = /【\s*중첩\s*\(\s*(\d+)\s*회\s*\)\s*】/;
     const T = [];
     if (self) {
       for (const p of [...(self.pots || []), self.excl, ...(self.exclX || [])])
@@ -1647,10 +1647,34 @@ window.OM_FX = (() => {
     const r = rm(nm);
     if (r) T.push(r.t || r.text || r.eff || '');
     for (const t of T) {
-      const m = String(t || '').match(re);
+      const m = String(t || '')
+        .replace(/<br\s*\/?>/gi, '\n')
+        .match(STACK_CAP);
       if (m) return Math.max(1, +m[1]);
     }
-    return 1;
+    return 0;
+  }
+  /* 이 효과가 이번에 몇 번까지 겹치는가: 글의 최대 횟수가 먼저, 글에 없으면 손으로 고른 「중첩」(ctx.stack), 그것도 없으면 1 */
+  function stackOf(self, name, ctx) {
+    return stackCap(self, name) || +(ctx && ctx.stack) || 1;
+  }
+  /* m 에 이 이름의 효과가 지금 몇 번 쌓여 있는가 (안 걸려 있으면 0) — 웹툴의 「이미 걸려 있다」 창이 본다 */
+  function stackNow(m, name) {
+    const nm = String(name || '')
+      .replace(/[『』]/g, '')
+      .trim();
+    const F = m.fx || {};
+    let n = 0;
+    for (const e of [...(F.mods || []), ...(F.prio || []), ...(F.mults || [])]) {
+      if (
+        String(e.name || '')
+          .replace(/[『』]/g, '')
+          .trim() !== nm
+      )
+        continue;
+      n = Math.max(n, +e.stack || 1, ...Object.values(e.cnt || {}));
+    }
+    return n;
   }
   /* 11-08 「조건 명중」: h = {move, defTypes, moveTypes} (웹툴 공격 적용 뒤) */
   function hitOk(op, h) {
@@ -1716,18 +1740,15 @@ window.OM_FX = (() => {
     const prevB = RUNB;
     RUNB = b;
     const prevS = RUNSTK;
-    RUNSTK = +(ctx && ctx.stack) > 1 ? 1 : 0;
     const self = ctx.self;
     const name = ctx.name || '효과';
     let stop = false;
     /* 12-06: 이 효과의 이계 줄이 불발했는가 — 「조건 전개됨」(①이 발동했을 때) 줄이 본다 */
     let stageMiss = false;
     const BKN = {};
-    /* 11-17: 같은 효과 안 같은 종류 줄 차례 (아래 boost) */ const STK = stackOf(
-      self,
-      name,
-      ctx
-    ); /* 11-23 망령 「이런 것도」(샴언니의 인내 · 풀 플레이트 아머): 자신의 특성 · 포텐셜 글에 「「특성 : X」 / 『X』의 배율을 강화(a배→b배)」가 있으면, X 가 거는 배율 줄(위력 · 완화 · 배율)의 a 를 b 로 */
+    /* 11-17: 같은 효과 안 같은 종류 줄 차례 (아래 boost) */ const STK = stackOf(self, name, ctx);
+    RUNSTK = STK > 1 ? STK : 0;
+    /* 11-23 망령 「이런 것도」(샴언니의 인내 · 풀 플레이트 아머): 자신의 특성 · 포텐셜 글에 「「특성 : X」 / 『X』의 배율을 강화(a배→b배)」가 있으면, X 가 거는 배율 줄(위력 · 완화 · 배율)의 a 를 b 로 */
     try {
       const nq = x =>
         String(x || '')
@@ -2260,6 +2281,7 @@ window.OM_FX = (() => {
             if (op.what !== 'mult') {
               m.rank = {};
               delete m.tempRank;
+              if (m.fx) delete m.fx.rkn;
             }
             if (op.what !== 'rank') {
               m.mod = {};
@@ -2413,6 +2435,9 @@ window.OM_FX = (() => {
                 const n = Math.min(STK, (+old.stack || 1) + 1);
                 e.v0 = +old.v0 || +old.v || 1;
                 e.stack = n;
+                /* 급소 단계(C+1 · 급소 방호)는 곱하지 않고 횟수만큼 더한다 */
+                e.cr *= n;
+                e.cg *= n;
                 e.v = Math.round(Math.pow(e.v0, n) * 1000) / 1000;
               } else if (STK > 1) {
                 e.v0 = e.v;
@@ -4435,8 +4460,19 @@ window.OM_FX = (() => {
     }
     return op;
   }
+  /* 랭크를 올리는 중첩 효과(투혼룡의 기세 「C : +1」 …)가 글의 최대 횟수를 다 썼는가. 안 썼으면 한 번 세어 둔다 (m.fx.rkn — 필드를 떠나거나 랭크가 초기화되면 처음부터) */
+  function rankStackFull(m, op, src) {
+    if (!RUNSTK || op.k !== 'rank' || op.mirror || op.temp || op.mode === 'set') return false;
+    const F = fx(m);
+    const key = [src, ...Object.keys(op.stats || {})].join('|');
+    const n = +(F.rkn || {})[key] || 0;
+    if (n >= RUNSTK) return true;
+    F.rkn = Object.assign({}, F.rkn, { [key]: n + 1 });
+    return false;
+  }
   function applyStats(m, op, self, name) {
     const L = [];
+    if (rankStackFull(m, op, name + ' ← ' + self.name)) return [`${m.name} 「${name}」 — 중첩 ${RUNSTK}/${RUNSTK}, 더 쌓이지 않는다`];
     const rr = rankRandSwap(m, op, self, name);
     if (rr) {
       op = rr.op;
@@ -4506,8 +4542,9 @@ window.OM_FX = (() => {
         /* 10-26 망령: 같은 출처(같은 효과 ← 같은 포켓몬)의 같은 능력 배율은 겹치지 않는다 — 상시 · 고유를 다시 눌러 0.75×0.75 가 되던 것 */ {
           const F0 = fx(m);
           const e0 = F0.mults.find(x => x.key === name + ' ← ' + self.name);
-          if (e0 && e0.stats && e0.stats[k] != null && !RUNSTK) {
-            L.push(`${m.name} 「${name}」 ${STAT_KO[k]} 배율은 이미 걸려 있다`);
+          const n0 = e0 && e0.stats && e0.stats[k] != null ? +(e0.cnt || {})[k] || 1 : 0;
+          if (n0 && n0 >= (RUNSTK || 1)) {
+            L.push(`${m.name} 「${name}」 ${STAT_KO[k]} 배율은 ${RUNSTK ? `중첩 ${n0}/${RUNSTK}, 더 쌓이지 않는다` : '이미 걸려 있다'}`);
             continue;
           }
         }
@@ -4525,7 +4562,13 @@ window.OM_FX = (() => {
           e = { key, name, stats: {}, temp: !!op.temp };
           F.mults.push(e);
         }
+        const had = e.stats[k] != null;
         e.stats[k] = Math.round((+e.stats[k] || 1) * v * 1000) / 1000;
+        if (RUNSTK) {
+          e.cnt = e.cnt || {};
+          e.cnt[k] = (+e.cnt[k] || (had ? 1 : 0)) + 1;
+          parts.push(`중첩 ${e.cnt[k]}/${RUNSTK}`);
+        }
       }
     }
     if (parts.length) L.push(`${m.name} 「${name}」 ${parts.join(' · ')}${op.temp ? ' (턴 종료까지)' : ''}`);
@@ -7436,6 +7479,7 @@ window.OM_FX = (() => {
       F.whiles = [];
     }
     delete F.wst;
+    delete F.rkn;
     /* 11-10 「동안」 효과도 같이 (특성 · 종족치는 아래에서 되돌림) */ if (F.bases && F.bases.length) {
       F.bases = [];
       baseSync(m);
@@ -10130,6 +10174,8 @@ window.OM_FX = (() => {
     remove,
     removeAll,
     removeByName,
+    stackCap,
+    stackNow,
     timing,
     percentOf,
     percentBase,
