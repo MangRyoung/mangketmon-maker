@@ -265,29 +265,10 @@ $('#v-char').addEventListener('change', e => {
     const t = S.trainers[+el.dataset.i];
     const P = t && t.pokemon[+el.dataset.j];
     if (!P) return;
-    if (el.dataset.dexfw === 'lv') {
-      if (el.value === '') delete P.dexFw;
-      else P.dexFw = el.value;
-      save();
-      refreshTrainer(t);
-      return;
-    }
     const o = Object.assign({}, P.dexFwParts || {});
     if (el.checked) o[el.dataset.dexp] = 1;
     else delete o[el.dataset.dexp];
     P.dexFwParts = o;
-    save();
-    return;
-  }
-  if (el.dataset.tunecr) {
-    const t = S.trainers[+el.dataset.i];
-    const P = t && t.pokemon[+el.dataset.j];
-    if (!P) return;
-    const c = tuneOf(P, true).crit;
-    const k = el.dataset.tunecr;
-    const v = el.type === 'checkbox' ? el.checked : String(el.value).trim();
-    if (v === '' || v === false || (k !== 'tbl' && k !== 'dmg' && el.type === 'number' && !+v)) delete c[k];
-    else c[k] = el.type === 'checkbox' ? 1 : v;
     save();
     return;
   }
@@ -296,14 +277,12 @@ $('#v-char').addEventListener('change', e => {
     const P = t && t.pokemon[+el.dataset.j];
     if (!P) return;
     const v = el.value.replace(/\s+/g, '');
-    const x = tuneOf(P, true).st.find(q => q.st === el.dataset.tunest);
-    if (!x) return;
-    if (!FRAC_RE.test(v) || !(+v.split('/')[1] > 0)) {
+    if (v && !fracOk(v)) {
       toast('비율을 1/6 처럼 적어 주세요');
-      el.value = x.v;
+      el.value = '';
       return;
     }
-    x.v = v;
+    tuneStSet(P, el.dataset.tunest, v);
     save();
     refreshTrainer(t);
     return;
@@ -1188,6 +1167,10 @@ $('#v-char').addEventListener('click', async e => {
           }
         : null
       : P;
+  if (TUNE_ACTS[b.dataset.act]) {
+    if (P) await TUNE_ACTS[b.dataset.act]({ T, P, b, rf });
+    return;
+  }
   switch (b.dataset.act) {
     case 'fav':
       FAV.toggle(b.dataset.fk, b.dataset.fid);
@@ -1767,41 +1750,6 @@ $('#v-char').addEventListener('click', async e => {
       T.unique.splice(j, 1);
       rf();
       break;
-    case 'tuneAdd': {
-      const sel = $(`[data-tuneadd="${P.id}"]`),
-        vi = $(`[data-tuneaddv="${P.id}"]`);
-      const v = String((vi || {}).value || '').replace(/\s+/g, '');
-      if (!sel || !FRAC_RE.test(v) || !(+v.split('/')[1] > 0)) {
-        toast('비율을 1/6 처럼 적어 주세요');
-        break;
-      }
-      tuneOf(P, true).st.push({ st: sel.value, v });
-      rf();
-      toast(`「${sel.value}」 ${v} — 이 포켓몬만`);
-      break;
-    }
-    case 'tuneDel': {
-      const T0 = tuneOf(P, true);
-      T0.st = T0.st.filter(x => x.st !== b.dataset.k);
-      rf();
-      break;
-    }
-    case 'tuneItemCopy': {
-      const T0 = tuneOf(P, true);
-      const bs = tuneItemBase(P);
-      if (T0.item.trim() && !(await ask('지금 적어 둔 소지품 구문을 DB 구문으로 바꿀까요?', '바꾸기'))) break;
-      T0.item = bs;
-      T0.itemName = P.item;
-      rf();
-      break;
-    }
-    case 'tuneItemClr': {
-      const T0 = tuneOf(P, true);
-      T0.item = '';
-      T0.itemName = '';
-      rf();
-      break;
-    }
     case 'addP': {
       const p = newPoke();
       applySheetTpl(T, p);
@@ -1972,20 +1920,6 @@ $('#v-char').addEventListener('click', async e => {
       save();
       renderChar();
       toast(o.priv ? '비공개로 두었습니다 · 같은 비밀구를 적은 브라우저와 GM 만 봅니다' : '공개로 바꿨습니다');
-      break;
-    }
-    case 'tuneFx': {
-      const C = tuneCands(P);
-      const sel = $(`[data-tunefx="${P.id}"]`);
-      const c = C[+(sel || {}).value];
-      if (c) fxOpen(T, P, c.kind, c.name, c.slot);
-      break;
-    }
-    case 'tuneFxK': {
-      const C = tuneCands(P);
-      const n = b.dataset.name;
-      const c = C.find(x => FXK(x.name) === n);
-      fxOpen(T, P, c ? c.kind : 'pot', c ? c.name : n, c ? c.slot : null);
       break;
     }
     case 'fx': {

@@ -5140,12 +5140,14 @@ function extHtml(t, ti) {
   ${String(t.dexFw) === '3' ? dexPartsHtml(t, `data-tdexp data-i="${ti}"`) : ''}</div></div>`;
 }
 function tuneDexBox(t, p, D) {
-  const own = p.dexFw != null && p.dexFw !== '';
-  const cur = own ? String(p.dexFw) : String(t.dexFw || '0');
-  return `<section class="tbox"><div class="row"><b>해석 차단</b><span class="small muted">상대의 『포켓몬 도감』 · 데이터 해석을 막는다 · 오레마스가 불러오면 배틀에 그대로 걸린다</span></div>
-  <div class="tcrit"><label>차단 <select data-dexfw="lv" ${D}><option value="" ${own ? '' : 'selected'}>트레이너 기본값 따름 (지금: ${esc(dexName(t.dexFw || '0'))})</option>${DEXFW.map(([v, l]) => `<option value="${v}" ${own && String(p.dexFw) === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
-   ${own && cur === '3' ? dexPartsHtml(p, `data-dexfw="p" ${D}`) : ''}</div>
-  <p class="small faint" style="margin:6px 0 0">배틀 중에는 GM 이 도감 창에서 바꿀 수 있다. 「1회 차단」은 첫 해석을 막으면 저절로 풀린다.</p></section>`;
+  const own = dexOwn(p);
+  const cur = own ? String(p.dexFw) : '';
+  const eff = DEXFW.find(x => x[0] === (own ? cur : String(t.dexFw || '0'))) || DEXFW[0];
+  const opts = [['', '트레이너 기본값']].concat(DEXFW.map(([v, l]) => [v, l.split(' — ')[0]]));
+  return `<section class="tbox">${tuneHead('해석 차단', '상대의 『포켓몬 도감』 · 데이터 해석을 막는다', own ? 'dex' : '', D)}
+  <div class="tfld">${tuneSeg('tuneDex', 'lv', D, cur, opts)}</div>
+  ${own && cur === '3' ? `<div class="tfld">${dexPartsHtml(p, `data-dexfw="p" ${D}`)}</div>` : ''}
+  <p class="small tnote"><b>${esc(eff[1].split(' — ')[0])}</b>${own ? '' : ' (트레이너 기본값)'}${eff[1].includes(' — ') ? ' — ' + esc(eff[1].split(' — ')[1]) : ''}<span class="faint"> · 배틀 중에는 GM 이 도감 창에서 바꿀 수 있다</span></p></section>`;
 }
 function spHtml(t, ti) {
   const L = t.sps || [];
@@ -13393,7 +13395,10 @@ const TUNE_ST = [
   ['저주', 'Curse', 1, 4, '대미지'],
   ['조이기', 'Bind', 1, 8, '대미지']
 ];
+/* 12-25 망령 「상세 조정도 쓰기 편하게」: 상태 줄마다 눌러서 고르는 비율 단추 */
+const TUNE_QUICK = ['1/16', '1/8', '1/6', '1/4', '1/3', '1/2'];
 const FRAC_RE = /^\s*(\d+)\s*\/\s*(\d+)\s*$/;
+const fracOk = v => FRAC_RE.test(v || '') && +String(v).split('/')[1] > 0;
 /* 11-03 저녁: 읽기만 할 때는 p.tune 을 만들지 않는다 (펼친 시트마다 문서가 바뀐 것으로 잡혀 열 때마다 다시 올라갔다). 고칠 곳은 tuneOf(p,true) */
 function tuneOf(p, w) {
   let t = p.tune;
@@ -13410,39 +13415,73 @@ function tuneOf(p, w) {
 }
 function tuneDsl(p) {
   return tuneOf(p)
-    .st.filter(x => FRAC_RE.test(x.v || '') && +String(x.v).split('/')[1] > 0)
+    .st.filter(x => fracOk(x.v))
     .map(x => `상태수정 ${x.st} ${String(x.v).replace(/\s+/g, '')}`)
     .join('\n');
 }
+const dexOwn = p => p.dexFw != null && p.dexFw !== '';
 function tuneCount(p) {
   const t = tuneOf(p);
-  return t.st.length + (t.item.trim() ? 1 : 0) + (Object.keys(t.crit).length ? 1 : 0) + (p.dexFw != null && p.dexFw !== '' ? 1 : 0);
+  return t.st.length + (t.item.trim() ? 1 : 0) + (Object.keys(t.crit).length ? 1 : 0) + (dexOwn(p) ? 1 : 0);
 }
-/* 10-23 망령: 포켓몬마다 급소 규칙 — 오레마스가 불러오면 공격 창이 자동으로 쓴다 (critRule) */
+/* 상태 변화 한 가지를 이 포켓몬만의 값으로 (v 가 비면 기본으로 되돌린다) */
+function tuneStSet(p, ko, v) {
+  const T = tuneOf(p, true);
+  T.st = T.st.filter(x => x.st !== ko);
+  if (v) T.st.push({ st: ko, v });
+}
+/* 10-23 망령: 포켓몬마다 급소 규칙 — 오레마스가 불러오면 공격 창이 자동으로 쓴다 (critRule). 셋째 칸 = 급소 단계별 확률(%) */
 const CRIT_TBL = [
-  ['', '기본 표 (6.25 → 12.5 → 25 → 50 → 100%)'],
-  ['2', '5세대 (6.25 → 12.5 → 25 → 33.3 → 50%)'],
-  ['1', '6세대 (6.25 → 12.5 → 50 → 100%)'],
-  ['3', '7세대 이후 (4.17 → 12.5 → 50 → 100%)']
+  ['', '기본', [6.25, 12.5, 25, 50, 100]],
+  ['2', '5세대', [6.25, 12.5, 25, 33.3, 50]],
+  ['1', '6세대', [6.25, 12.5, 50, 100]],
+  ['3', '7세대 이후', [4.17, 12.5, 50, 100]]
 ];
+const CRIT_DMG = [
+  ['', '×1.5'],
+  ['2', '×2'],
+  ['2.25', '×2.25'],
+  ['2.5', '×2.5'],
+  ['3', '×3']
+];
+const CRIT_STEP_MAX = 6;
+/* 12-25 망령 「상세 조정 ui 개선 · 쓰기 편하게」: 고르는 칸은 펼침 목록 대신 눌러서 고르는 단추 줄로 */
+function tuneSeg(act, key, D, cur, opts) {
+  return `<span class="tseg" role="group">${opts
+    .map(
+      ([v, l]) =>
+        `<button type="button" class="${String(cur) === v ? 'on' : ''}" data-act="${act}" ${D} data-k="${key}" data-v="${v}" aria-pressed="${String(cur) === v}">${esc(l)}</button>`
+    )
+    .join('')}</span>`;
+}
+function tuneStep(key, D, val, lab) {
+  const n = +val || 0;
+  return `<div class="tstep"><span>${lab}</span><button type="button" class="btn sm" data-act="tuneCr" ${D} data-k="${key}" data-d="-1" aria-label="${lab} 내리기" ${n ? '' : 'disabled'}>−</button><b class="mono">${n ? '+' + n : '0'}</b><button type="button" class="btn sm" data-act="tuneCr" ${D} data-k="${key}" data-d="1" aria-label="${lab} 올리기" ${n >= CRIT_STEP_MAX ? 'disabled' : ''}>+</button></div>`;
+}
+function tuneCritPrev(c) {
+  const row = CRIT_TBL.find(r => r[0] === String(c.tbl || '')) || CRIT_TBL[0];
+  const at = Math.min(+c.add || 0, row[2].length - 1);
+  const dmg = (CRIT_DMG.find(r => r[0] === String(c.dmg || '')) || CRIT_DMG[0])[1];
+  const ladder = row[2].map((r, i) => `<span class="${i === at ? 'on' : ''}"><small>+${i}</small>${r}%</span>`).join('');
+  const hit = c.sure ? '언제나 급소' : `급소 ${row[2][at]}%`;
+  return `<div class="tcprev"><div class="tladder">${ladder}</div><div class="small">때릴 때 <b>${hit}</b> · 급소 대미지 <b>${dmg}</b>${c.never ? ' · 맞을 때 <b>급소 없음</b>' : +c.guard ? ` · 맞을 때 상대 급소 단계 <b>−${+c.guard}</b>` : ''}<span class="faint"> — 기술 · 지시 · 상태의 급소 보정은 배틀에서 더해진다</span></div></div>`;
+}
 function tuneCritBox(T, D) {
   const c = T.crit;
-  return `<section class="tbox"><div class="row"><b>급소 규칙</b><span class="small muted">이 포켓몬만 · 오레마스 공격 창이 자동으로 쓴다</span></div>
-  <div class="tcrit"><label>급소 표 <select data-tunecr="tbl" ${D}>${CRIT_TBL.map(([v, l]) => `<option value="${v}" ${String(c.tbl || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-   <label>급소 랭크 + <input type="number" class="mono" data-tunecr="add" ${D} value="${esc(c.add || '')}" placeholder="0" style="width:56px"></label>
-   <label>받을 때 급소 방호 <input type="number" class="mono" data-tunecr="guard" ${D} value="${esc(c.guard || '')}" placeholder="0" style="width:56px"></label>
-   <label>급소 대미지 <select data-tunecr="dmg" ${D}>${[
-     ['', '기본 ×1.5 (6세대 이후)'],
-     ['2', '×2 (5세대까지)'],
-     ['2.25', '×2.25'],
-     ['2.5', '×2.5'],
-     ['3', '×3']
-   ]
-     .map(([v, l]) => `<option value="${v}" ${String(c.dmg || '') === v ? 'selected' : ''}>${l}</option>`)
-     .join('')}</select></label>
-   <label class="row small"><input type="checkbox" data-tunecr="sure" ${D} ${c.sure ? 'checked' : ''}> 공격이 언제나 급소</label>
-   <label class="row small"><input type="checkbox" data-tunecr="never" ${D} ${c.never ? 'checked' : ''}> 급소에 맞지 않는다</label></div>
-  <p class="small faint" style="margin:6px 0 0">급소 랭크는 공격 창의 급소 단계에 더해지고, 방호는 이 포켓몬이 맞을 때 상대 급소 단계에서 빠진다. 비워 두면 룰 기본.</p></section>`;
+  const tog = (k, l) =>
+    `<button type="button" class="ttog${c[k] ? ' on' : ''}" data-act="tuneCr" ${D} data-k="${k}" aria-pressed="${!!c[k]}">${l}</button>`;
+  return `<section class="tbox">${tuneHead('급소 규칙', '공격 창이 자동으로 쓴다', Object.keys(c).length ? 'crit' : '', D)}
+  <div class="tfld"><span class="tlab">급소 표</span>${tuneSeg(
+    'tuneCr',
+    'tbl',
+    D,
+    c.tbl || '',
+    CRIT_TBL.map(r => [r[0], r[1]])
+  )}</div>
+  <div class="tfld"><span class="tlab">급소 대미지</span>${tuneSeg('tuneCr', 'dmg', D, c.dmg || '', CRIT_DMG)}</div>
+  <div class="tfld">${tuneStep('add', D, c.add, '급소 랭크')}${tuneStep('guard', D, c.guard, '급소 방호')}</div>
+  <div class="tfld">${tog('sure', '공격이 언제나 급소')}${tog('never', '급소에 맞지 않는다')}</div>
+  ${tuneCritPrev(c)}</section>`;
 }
 /* 배틀 쪽 OM_FX.stMod 가 읽는 꼴로 시트를 옮겨 그대로 물어본다 (상세 조정 칸은 빼고: 글 · 구문에서 온 것만) */
 function tuneMon(p) {
@@ -13465,6 +13504,15 @@ function tuneMon(p) {
     itemEff: it ? it[4] : ''
   };
 }
+/* 효과 글 · 구문이 바꿔 둔 상태 변화 비율 (없으면 null) */
+function tuneStSrc(p, en) {
+  if (!fxReady()) return null;
+  try {
+    return OM_FX.stMod(tuneMon(p), en);
+  } catch (e) {
+    return null;
+  }
+}
 function tuneItemBase(p) {
   const it = itemRow(p);
   const IR = window.OM_ITEMRULE;
@@ -13485,7 +13533,7 @@ function tuneItemPrev(dsl) {
     (r.errs.length ? `<div class="warn">모르는 줄: ${esc(r.errs.join(' / '))}</div>` : '')
   );
 }
-/* 10-22 망령: 상세 조정에서 바로 구문을 걸 수 있게 — 이 포켓몬의 포텐셜 · 특성 · 소지품 목록 */
+/* 10-22 망령: 상세 조정에서 바로 구문을 걸 수 있게 — 이 포켓몬의 포텐셜 · 특성 · 소지품 목록. 12-25: 폼의 특성 · 교체 포텐셜 · 폼 전용도 */
 function tuneCands(p) {
   const C = [];
   const add = (kind, name, slot, lab) => {
@@ -13497,58 +13545,292 @@ function tuneCands(p) {
   add('trait', p.ability, null, '특성');
   add('item', p.item, null, '소지품');
   (p.items2 || []).forEach((x, xi) => add('item', x && x.item, null, '소지품 ' + (xi + 2)));
+  (p.forms || []).forEach((f, fk) => {
+    if (!f) return;
+    const lab = '폼 ' + (f.name || fk + 1);
+    add('trait', f.ability, null, lab + ' 특성');
+    (f.pots || []).forEach((x, xi) => add('pot', x && x.name, 'f' + fk + '.' + xi, lab));
+    (f.exs || []).forEach((x, xi) => add('pot', x && x.name, 'e' + fk + '.' + xi, lab + ' 전용'));
+  });
   return C;
 }
-function tuneTab(t, ti, p, pi) {
-  const T = tuneOf(p);
-  const ok = fxReady();
-  const D = `data-i="${ti}" data-j="${pi}"`;
-  const mon = ok ? tuneMon(p) : null;
-  const rows = TUNE_ST.map(([ko, en, n, d, kind]) => {
-    const tu = T.st.find(x => x.st === ko);
-    let src = null;
-    try {
-      src = mon ? OM_FX.stMod(mon, en) : null;
-    } catch (e) {}
-    if (!tu && !src) return '';
-    const fin = tu && FRAC_RE.test(tu.v) ? String(tu.v).replace(/\s+/g, '') : src ? `${src.n}/${src.d}` : `${n}/${d}`;
-    return `<tr><td><b>${esc(ko)}</b> <span class="small muted">${kind}</span></td><td class="mono">${n}/${d}</td><td>${src ? `<span class="mono">${src.n}/${src.d}</span> <span class="small muted">『${esc(src.name)}』</span>` : '<span class="faint">—</span>'}</td>
-   <td>${tu ? `<span class="row" style="gap:4px;flex-wrap:nowrap"><input class="mono" data-tunest="${esc(ko)}" ${D} value="${esc(tu.v)}" style="width:64px" inputmode="numeric"><button class="btn sm ghost danger" data-act="tuneDel" ${D} data-k="${esc(ko)}" aria-label="지우기">✕</button></span>` : '<span class="faint">—</span>'}</td><td class="mono"><b>${esc(fin)}</b></td></tr>`;
-  }).join('');
-  const left = TUNE_ST.filter(r => !T.st.some(x => x.st === r[0]));
+/* 12-25 망령 「상세 조정에 자동화 추가」: 구문이 없는 칸은 효과 글에서 추천 구문을 뽑아 둔다.
+   clean = 고를 것 · 모르는 줄이 없어 그대로 넣어도 되는 추천 (아니면 구문 창을 열어서 본다) */
+function tuneSuggest(p, c) {
+  const PL = window.MKM_POTLINT;
+  const text = fxEffOf(p, c.kind, c.name, c.slot);
+  if (!PL || !text) return null;
+  try {
+    const lines = (PL.suggest(text) || {}).lines || [];
+    if (!lines.length) return null;
+    const pick = lines.some(l => /^(?:선택|확인)\s*[:：]|^-\s/.test(l));
+    const unknown = OM_FX.parse(lines.join('\n')).ops.some(o => o.k === '?');
+    return { dsl: lines.join('\n'), clean: !pick && !unknown };
+  } catch (e) {
+    return null;
+  }
+}
+/* 구문 칸 하나의 지금 상태: own 이 포켓몬만의 구문 · rm 같은 이름의 레디메이드 · man 레디메이드는 있으나 손으로 · sug 추천 있음 · none */
+function tuneAutoState(p, c) {
+  const own = String((p.auto || {})[FXK(c.name)] || '').trim();
+  if (own) return { st: 'own', dsl: own };
+  const rm = fxRm(c.kind, c.name);
+  if (rm && rm.ops && rm.ops.length) return { st: rm.manual ? 'man' : 'rm', dsl: OM_FX.unparse(rm.ops).join('\n') };
+  const sug = tuneSuggest(p, c);
+  return sug ? { st: 'sug', dsl: sug.dsl, clean: sug.clean } : { st: 'none', dsl: '' };
+}
+const TUNE_AUTO_LAB = { own: '구문 ✓', rm: '레디메이드 자동', man: '레디메이드 · 손으로', sug: '추천 있음', none: '구문 없음' };
+/* 구문 이름이 지금 시트의 어느 칸과도 안 맞는 것 (포텐셜 이름을 바꾼 뒤 남은 옛 구문) */
+function tuneStale(p) {
+  const C = tuneCands(p);
+  return Object.keys(p.auto || {}).filter(k => String(p.auto[k] || '').trim() && !C.some(c => FXK(c.name) === FXK(k)));
+}
+function tuneAutoRow(c, s, D) {
+  const N = `${D} data-name="${esc(FXK(c.name))}"`;
+  const open = l => `<button type="button" class="btn sm ghost" data-act="tuneFxK" ${N}>${l}</button>`;
+  const btns =
+    s.st === 'own'
+      ? open('고치기') + `<button type="button" class="btn sm ghost danger" data-act="tuneFxDel" ${N}>지우기</button>`
+      : s.st === 'sug'
+        ? (s.clean ? `<button type="button" class="btn sm pri" data-act="tuneFxSug" ${N}>추천 넣기</button>` : '') + open('열어서 보기')
+        : open(s.st === 'none' ? '구문 쓰기' : '따로 쓰기');
+  return `<div class="tar s-${s.st}"><div class="tarh"><span class="kindb">${esc(c.lab)}</span><b>${esc(c.name)}</b><span class="tbadge">${TUNE_AUTO_LAB[s.st]}</span><span class="sp"></span>${btns}</div>${s.dsl ? `<pre class="tpre">${s.st === 'sug' ? '<i>추천</i> ' : ''}${esc(s.dsl)}</pre>` : ''}</div>`;
+}
+function tuneAutoBox(p, D) {
+  if (!fxReady())
+    return `<section class="tbox full">${tuneHead('자동화 구문', '', '', D)}<p class="small warn">자동화 구문 스크립트를 불러오는 중이다</p></section>`;
+  const rows = tuneCands(p).map(c => [c, tuneAutoState(p, c)]);
+  const nSug = rows.filter(([, s]) => s.st === 'sug' && s.clean).length;
+  const stale = tuneStale(p);
+  const cnt = k => rows.filter(([, s]) => s.st === k).length;
+  const sum = [
+    ['own', '구문'],
+    ['rm', '레디메이드'],
+    ['sug', '추천'],
+    ['none', '없음']
+  ]
+    .filter(([k]) => cnt(k))
+    .map(([k, l]) => `${l} ${cnt(k)}`)
+    .join(' · ');
+  return `<section class="tbox full">${tuneHead('자동화 구문', sum || '포텐셜 · 특성 · 소지품을 넣으면 여기서 구문을 건다', '', D)}
+  ${nSug || stale.length ? `<div class="row tbar">${nSug ? `<button type="button" class="btn sm pri" data-act="tuneFxSugAll" ${D}>추천 한 번에 넣기 (${nSug})</button>` : ''}${stale.length ? `<button type="button" class="btn sm ghost danger" data-act="tuneFxDrop" ${D}>시트에 없는 구문 지우기 (${stale.length})</button>` : ''}</div>` : ''}
+  <div class="tars">${rows.map(([c, s]) => tuneAutoRow(c, s, D)).join('')}${stale
+    .map(
+      k =>
+        `<div class="tar s-stale"><div class="tarh"><span class="kindb">?</span><b>${esc(k)}</b><span class="tbadge">시트에 없는 이름</span><span class="sp"></span><button type="button" class="btn sm ghost danger" data-act="tuneFxDel" ${D} data-name="${esc(k)}">지우기</button></div><pre class="tpre">${esc(String(p.auto[k]).trim())}</pre></div>`
+    )
+    .join('')}</div>
+  <p class="small faint tnote">구문이 없어도 웹툴이 효과 글을 직접 읽어 처리하는 것이 있다. 「추천」은 효과 글에서 뽑은 것이니 넣기 전에 한 번 읽어 본다.</p></section>`;
+}
+/* 칸 머리: 제목 · 한 줄 설명 · (바뀐 칸이면) 기본으로 되돌리기 */
+function tuneHead(title, sub, resetKey, D) {
+  return `<div class="thead"><b>${title}</b>${sub ? `<span class="small muted">${esc(sub)}</span>` : ''}<span class="sp"></span>${resetKey ? `<button type="button" class="btn sm ghost" data-act="tuneReset" ${D} data-k="${resetKey}">기본으로</button>` : ''}</div>`;
+}
+function tuneStRow(p, T, D, row) {
+  const [ko, en, n, d, kind] = row;
+  const tu = T.st.find(x => x.st === ko);
+  const src = tuneStSrc(p, en);
+  const base = `${n}/${d}`;
+  const own = tu && fracOk(tu.v) ? String(tu.v).replace(/\s+/g, '') : '';
+  const fin = own || (src ? `${src.n}/${src.d}` : base);
+  const K = `${D} data-k="${esc(ko)}"`;
+  const quick = TUNE_QUICK.map(
+    v =>
+      `<button type="button" class="${v === own ? 'on' : v === fin ? 'cur' : ''}" data-act="tuneSet" ${K} data-v="${v}" aria-pressed="${v === own}">${v}</button>`
+  ).join('');
+  return `<div class="tst k-${kind}${own ? ' mod' : ''}"><div class="tstn"><b>${esc(ko)}</b><span class="small muted">${kind} · 기본 ${base}</span>${src ? `<span class="small tsrc">『${esc(src.name)}』 ${src.n}/${src.d}</span>` : ''}</div>
+   <div class="tseg tq">${quick}<input class="mono" data-tunest="${esc(ko)}" ${D} value="${esc(own && !TUNE_QUICK.includes(own) ? own : '')}" placeholder="직접" inputmode="numeric" aria-label="${esc(ko)} 비율 직접 적기"></div>
+   <div class="tfin mono"><b>${esc(fin)}</b>${own ? `<button type="button" class="btn sm ghost danger" data-act="tuneSet" ${K} data-v="" aria-label="${esc(ko)} 기본으로">✕</button>` : ''}</div></div>`;
+}
+function tuneStBox(p, T, D) {
+  return `<section class="tbox full">${tuneHead('상태 변화 사양', '턴 종료 회복 · 대미지 비율', T.st.length ? 'st' : '', D)}
+  <div class="tsts">${TUNE_ST.map(r => tuneStRow(p, T, D, r)).join('')}</div>
+  <p class="small faint tnote">비율을 누르면 이 포켓몬만 그 값이 된다(다시 누르면 풀린다). 효과 글의 「아쿠아링」에 의한 회복량을 강화(1/8 → 1/6) 나 구문 상태수정 아쿠아링 1/6 도 여기 잡히고, 여기서 고른 값이 먼저다.</p></section>`;
+}
+/* 12-25: 소지품 구문에 자주 쓰는 줄 — 누르면 아래 칸 끝에 붙는다 (꼴은 js/fx/itemrule.js) */
+const TUNE_ITEM_LINES = [
+  '공격 강화 ×1.2',
+  '받는 대미지 ×0.67',
+  '급소 +1',
+  '턴 종료: 회복 1/16',
+  '턴 종료: 대미지 1/8',
+  '맞으면: 공격 +1',
+  'HP 1/4 이하: 회복 1/4',
+  '버티기 HP 가득',
+  '소모품'
+];
+function tuneItemBox(p, T, D) {
   const it = itemRow(p);
-  const base = ok ? tuneItemBase(p) : '';
+  const base = fxReady() ? tuneItemBase(p) : '';
   const stale = T.item.trim() && T.itemName && T.itemName !== p.item;
-  const autos = Object.entries(p.auto || {}).filter(([k, v]) => String(v || '').trim());
-  const td = tuneDsl(p);
-  return `<div class="tune">
- <section class="tbox"><div class="row"><b>상태 변화 사양</b><span class="small muted">이 포켓몬만 · 배틀의 턴 종료 회복 · 대미지 계산에 쓰인다</span></div>
-  ${ok ? '' : '<p class="small warn">자동화 구문 스크립트를 불러오는 중이라 효과 글에서 읽은 것은 아직 못 보여 준다</p>'}
-  ${rows ? `<div class="tscroll"><table class="ttbl"><thead><tr><th>상태</th><th>기본</th><th>효과 글 · 구문</th><th>상세 조정</th><th>배틀</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="small faint" style="margin:6px 0">바뀐 상태 변화가 없다 — 모두 기본값</p>'}
-  ${left.length ? `<div class="row" style="margin-top:6px;gap:6px"><select data-tuneadd="${p.id}">${left.map(([ko, en, n, d]) => `<option value="${esc(ko)}">${esc(ko)} (기본 ${n}/${d})</option>`).join('')}</select><input class="mono" data-tuneaddv="${p.id}" placeholder="1/6" style="width:64px" inputmode="numeric"><button class="btn pri sm" data-act="tuneAdd" ${D}>+ 추가</button></div>` : ''}
-  <p class="small faint" style="margin:6px 0 0">효과 글에 「아쿠아링」에 의한 회복량을 강화(1/8 → 1/6) 처럼 적어 두거나 「구문」에 상태수정 아쿠아링 1/6 을 써도 여기 잡힌다. 상세 조정 칸이 있으면 그것을 먼저 쓴다.</p></section>
- <section class="tbox"><div class="row"><b>소지품 사양</b>${p.item ? `<span class="kindb">${esc(p.item)}</span>` : ''}<span class="small muted">이 포켓몬이 들었을 때만</span></div>
-  ${
-    !p.item
-      ? `<div class="row" style="margin:6px 0;gap:6px"><span class="small faint">소지품이 없다</span><button class="btn pri sm" data-act="pickItem" ${D}>+ 소지품 고르기</button></div>`
-      : `
-  ${it ? `<div class="small" style="margin:6px 0">${rich(it[4])}</div>` : ''}
+  const head = tuneHead('소지품 사양', p.item ? `『${p.item}』 · 이 포켓몬이 들었을 때만` : '', T.item.trim() ? 'item' : '', D);
+  if (!p.item)
+    return `<section class="tbox">${head}<div class="row tbar"><span class="small faint">소지품이 없다</span><button class="btn pri sm" data-act="pickItem" ${D}>+ 소지품 고르기</button></div></section>`;
+  return `<section class="tbox">${head}
+  ${it ? `<div class="small titeff">${rich(it[4])}</div>` : ''}
   ${base ? `<details class="small"><summary>소지품 DB 구문 ${it && String(it[7] || '').trim() ? '' : '(효과 글에서 읽은 것)'}</summary><pre class="tpre">${esc(base)}</pre></details>` : ''}
   ${stale ? `<p class="small warn">『${esc(T.itemName)}』용으로 적은 구문이다 — 지금 소지품과 달라 배틀에서 쓰이지 않는다</p>` : ''}
-  <textarea data-tuneitem="${p.id}" ${D} rows="3" placeholder="비우면 소지품 DB 구문 그대로 · 예) 턴 종료: 회복 1/8" style="width:100%;font-family:var(--mono,monospace);font-size:12.5px;margin-top:6px">${esc(T.item)}</textarea>
-  <div class="small" id="tunePrev-${p.id}" style="margin-top:4px">${ok ? tuneItemPrev(T.item) : ''}</div>
-  <div class="row" style="margin-top:6px;gap:6px">${base ? `<button class="btn sm" data-act="tuneItemCopy" ${D}>DB 구문 가져와 고치기</button>` : ''}${T.item.trim() ? `<button class="btn sm ghost" data-act="tuneItemClr" ${D}>비우기</button>` : ''}<span class="sp"></span><span class="small muted">구문 꼴은 테이블 탭 · 소지품 DB 「구문」과 같다</span></div>`
-  }</section>
+  <textarea class="titem" data-tuneitem="${p.id}" ${D} rows="3" placeholder="비우면 소지품 DB 구문 그대로 · 예) 턴 종료: 회복 1/8">${esc(T.item)}</textarea>
+  <div class="tlines">${TUNE_ITEM_LINES.map(l => `<button type="button" data-act="tuneItemLine" ${D} data-v="${esc(l)}">+ ${esc(l)}</button>`).join('')}</div>
+  <div class="small" id="tunePrev-${p.id}">${fxReady() ? tuneItemPrev(T.item) : ''}</div>
+  ${base ? `<div class="row tbar"><button class="btn sm" data-act="tuneItemCopy" ${D}>DB 구문 가져와 고치기</button></div>` : ''}</section>`;
+}
+/* 12-25: 탭 맨 위 한 줄 — 지금 이 포켓몬에 걸린 조정을 한눈에, 다른 포켓몬 것 가져오기 · 파티에 퍼뜨리기 · 모두 기본으로 */
+function tuneSumChips(t, p, T) {
+  const c = T.crit;
+  const L = T.st.map(x => `${x.st} ${x.v}`);
+  if (T.item.trim()) L.push('소지품 구문');
+  if (Object.keys(c).length)
+    L.push(
+      '급소 ' +
+        [
+          c.tbl ? (CRIT_TBL.find(r => r[0] === String(c.tbl)) || CRIT_TBL[0])[1] : '',
+          +c.add ? '랭크 +' + +c.add : '',
+          +c.guard ? '방호 ' + +c.guard : '',
+          c.dmg ? '×' + c.dmg : '',
+          c.sure ? '언제나' : '',
+          c.never ? '안 맞음' : ''
+        ]
+          .filter(Boolean)
+          .join(' · ')
+    );
+  if (dexOwn(p)) L.push('해석 차단 ' + dexName(p.dexFw));
+  return L;
+}
+function tuneSumBar(t, p, T, D) {
+  const L = tuneSumChips(t, p, T);
+  const others = (t.pokemon || []).filter(q => q !== p && tuneCount(q));
+  return `<div class="tsum"><div class="tsumc">${L.length ? L.map(x => `<span class="tchip">${esc(x)}</span>`).join('') : '<span class="small faint">조정한 것이 없다 — 모두 룰 기본값</span>'}</div>
+  <div class="row tsumb">${others.length ? `<select data-tunefrom="${p.id}" aria-label="가져올 포켓몬">${others.map(q => `<option value="${esc(q.id)}">${esc(q.name || '(이름 없음)')} (${tuneCount(q)})</option>`).join('')}</select><button type="button" class="btn sm" data-act="tuneCopy" ${D}>가져오기</button>` : ''}${L.length && (t.pokemon || []).length > 1 ? `<button type="button" class="btn sm" data-act="tuneSpread" ${D} title="상태 변화 · 급소 규칙 · 해석 차단을 이 트레이너의 다른 포켓몬에게도 넣는다">파티 전체에 넣기</button>` : ''}${L.length ? `<button type="button" class="btn sm ghost danger" data-act="tuneReset" ${D} data-k="all">모두 기본으로</button>` : ''}</div></div>`;
+}
+/* 포켓몬 사이에 옮기는 것은 상태 변화 · 급소 규칙 · 해석 차단뿐 (소지품 구문은 그 소지품에 묶여 있어 안 옮긴다) */
+function tuneCopyTo(from, to) {
+  const F = tuneOf(from);
+  const T = tuneOf(to, true);
+  T.st = F.st.map(x => ({ st: x.st, v: x.v }));
+  T.crit = Object.assign({}, F.crit);
+  if (dexOwn(from)) {
+    to.dexFw = from.dexFw;
+    to.dexFwParts = Object.assign({}, from.dexFwParts || {});
+  } else {
+    delete to.dexFw;
+    delete to.dexFwParts;
+  }
+}
+const TUNE_RESET = {
+  st: p => (tuneOf(p, true).st = []),
+  item: p => Object.assign(tuneOf(p, true), { item: '', itemName: '' }),
+  crit: p => (tuneOf(p, true).crit = {}),
+  dex: p => {
+    delete p.dexFw;
+    delete p.dexFwParts;
+  }
+};
+/* 상세 조정 탭의 단추 — 12_events_char.js 의 누름 처리가 이 표를 먼저 본다. c = {T 트레이너, P 포켓몬, b 누른 단추, rf 저장하고 다시 그리기} */
+const TUNE_ACTS = {
+  tuneSet({ P, b, rf }) {
+    const ko = b.dataset.k;
+    const cur = (tuneOf(P).st.find(x => x.st === ko) || {}).v || '';
+    tuneStSet(P, ko, b.dataset.v === cur ? '' : b.dataset.v);
+    rf();
+  },
+  tuneCr({ P, b, rf }) {
+    const c = tuneOf(P, true).crit;
+    const k = b.dataset.k;
+    if (b.dataset.d) c[k] = Math.max(0, Math.min(CRIT_STEP_MAX, (+c[k] || 0) + +b.dataset.d));
+    else if (b.dataset.v != null) c[k] = b.dataset.v;
+    else c[k] = c[k] ? 0 : 1;
+    if (!c[k]) delete c[k];
+    rf();
+  },
+  tuneDex({ P, b, rf }) {
+    if (b.dataset.v === '') TUNE_RESET.dex(P);
+    else P.dexFw = b.dataset.v;
+    rf();
+  },
+  async tuneReset({ P, b, rf }) {
+    const k = b.dataset.k;
+    if (k === 'all' && !(await ask('이 포켓몬의 상세 조정을 모두 기본으로 되돌릴까요? (자동화 구문은 그대로 둡니다)', '되돌리기'))) return;
+    (k === 'all' ? Object.keys(TUNE_RESET) : [k]).forEach(x => TUNE_RESET[x](P));
+    rf();
+  },
+  tuneCopy({ T, P, rf }) {
+    const sel = $(`[data-tunefrom="${P.id}"]`);
+    const from = (T.pokemon || []).find(q => q.id === (sel || {}).value);
+    if (!from) return;
+    tuneCopyTo(from, P);
+    rf();
+    toast(`${from.name || '포켓몬'}의 상세 조정을 가져왔습니다 (소지품 구문은 빼고)`);
+  },
+  async tuneSpread({ T, P, rf }) {
+    const rest = (T.pokemon || []).filter(q => q !== P);
+    if (!(await ask(`상태 변화 · 급소 규칙 · 해석 차단을 다른 ${rest.length}마리에게도 넣을까요? 그 포켓몬들의 지금 값은 덮어씁니다.`, '넣기')))
+      return;
+    rest.forEach(q => tuneCopyTo(P, q));
+    rf();
+    toast(`${rest.length}마리에게 넣었습니다`);
+  },
+  tuneItemLine({ P, b, rf }) {
+    const T0 = tuneOf(P, true);
+    T0.item = [T0.item.trim(), b.dataset.v].filter(Boolean).join('\n');
+    T0.itemName = P.item;
+    rf();
+  },
+  async tuneItemCopy({ P, rf }) {
+    const T0 = tuneOf(P, true);
+    if (T0.item.trim() && !(await ask('지금 적어 둔 소지품 구문을 DB 구문으로 바꿀까요?', '바꾸기'))) return;
+    T0.item = tuneItemBase(P);
+    T0.itemName = P.item;
+    rf();
+  },
+  tuneFxK({ T, P, b }) {
+    const n = b.dataset.name;
+    const c = tuneCands(P).find(x => FXK(x.name) === n);
+    fxOpen(T, P, c ? c.kind : 'pot', c ? c.name : n, c ? c.slot : null);
+  },
+  tuneFxSug({ P, b, rf }) {
+    const c = tuneCands(P).find(x => FXK(x.name) === b.dataset.name);
+    const s = c && tuneAutoState(P, c);
+    if (!s || s.st !== 'sug' || !s.clean) return;
+    P.auto = P.auto || {};
+    P.auto[FXK(c.name)] = s.dsl;
+    rf();
+    toast(`『${FXK(c.name)}』에 추천 구문을 넣었습니다`);
+  },
+  tuneFxSugAll({ P, rf }) {
+    let n = 0;
+    P.auto = P.auto || {};
+    for (const c of tuneCands(P)) {
+      const s = tuneAutoState(P, c);
+      if (s.st !== 'sug' || !s.clean) continue;
+      P.auto[FXK(c.name)] = s.dsl;
+      n++;
+    }
+    rf();
+    toast(`추천 구문 ${n}개를 넣었습니다 — 한 번씩 읽어 봐 주세요`);
+  },
+  async tuneFxDel({ P, b, rf }) {
+    const n = b.dataset.name;
+    if (!(await ask(`『${n}』의 구문을 지울까요?`, '지우기'))) return;
+    delete (P.auto || {})[n];
+    rf();
+  },
+  async tuneFxDrop({ P, rf }) {
+    const L = tuneStale(P);
+    if (!(await ask(`시트에 없는 이름의 구문 ${L.length}개를 지울까요? (${L.join(' · ')})`, '지우기'))) return;
+    L.forEach(k => delete P.auto[k]);
+    rf();
+  }
+};
+function tuneTab(t, ti, p, pi) {
+  const T = tuneOf(p);
+  const D = `data-i="${ti}" data-j="${pi}"`;
+  return `<div class="tune">${tuneSumBar(t, p, T, D)}
+ ${tuneStBox(p, T, D)}
  ${tuneCritBox(T, D)}
  ${tuneDexBox(t, p, D)}
- <section class="tbox"><div class="row"><b>걸어 둔 자동화 구문</b><span class="small muted">포텐셜 · 특성 · 소지품 칸의 「구문」 버튼에서 고친다</span></div>
-  ${autos.length || td ? `<div class="tauto">${autos.map(([k, v]) => `<div><span class="kindb">${esc(k)}</span> <button class="btn sm ghost" data-act="tuneFxK" ${D} data-name="${esc(k)}">고치기</button><pre class="tpre">${esc(String(v).trim())}</pre></div>`).join('')}${td ? `<div><span class="kindb">상세 조정</span><pre class="tpre">${esc(td)}</pre></div>` : ''}</div>` : '<p class="small faint" style="margin:6px 0">없다 (같은 이름의 레디메이드가 있으면 그것이 돈다)</p>'}
-  ${(() => {
-    const C = tuneCands(p);
-    return C.length
-      ? `<div class="row" style="margin-top:6px;gap:6px"><select data-tunefx="${p.id}">${C.map((c, ci) => `<option value="${ci}">${esc(c.lab)} · ${esc(c.name)}${String((p.auto || {})[FXK(c.name)] || '').trim() ? ' (구문 있음)' : ((fxRm(c.kind, c.name) || {}).ops || []).length ? ' (레디메이드)' : ''}</option>`).join('')}</select><button class="btn pri sm" data-act="tuneFx" ${D}>+ 구문 쓰기</button></div>`
-      : '<p class="small faint" style="margin:6px 0 0">포텐셜 · 특성 · 소지품을 먼저 넣으면 여기서 구문을 걸 수 있다</p>';
-  })()}</section>
+ ${tuneItemBox(p, T, D)}
+ ${tuneAutoBox(p, D)}
  </div>`;
 }
 /* 10-22 망령: 포텐셜 탭을 웹툴(오레마스 시트) 카드처럼 — 슬롯 번호 · 분류 꼬리표 · 이름 · 효과 전문 (「」【】 강조, ① ② 줄 나눔) */
@@ -13909,29 +14191,10 @@ $('#v-char').addEventListener('change', e => {
     const t = S.trainers[+el.dataset.i];
     const P = t && t.pokemon[+el.dataset.j];
     if (!P) return;
-    if (el.dataset.dexfw === 'lv') {
-      if (el.value === '') delete P.dexFw;
-      else P.dexFw = el.value;
-      save();
-      refreshTrainer(t);
-      return;
-    }
     const o = Object.assign({}, P.dexFwParts || {});
     if (el.checked) o[el.dataset.dexp] = 1;
     else delete o[el.dataset.dexp];
     P.dexFwParts = o;
-    save();
-    return;
-  }
-  if (el.dataset.tunecr) {
-    const t = S.trainers[+el.dataset.i];
-    const P = t && t.pokemon[+el.dataset.j];
-    if (!P) return;
-    const c = tuneOf(P, true).crit;
-    const k = el.dataset.tunecr;
-    const v = el.type === 'checkbox' ? el.checked : String(el.value).trim();
-    if (v === '' || v === false || (k !== 'tbl' && k !== 'dmg' && el.type === 'number' && !+v)) delete c[k];
-    else c[k] = el.type === 'checkbox' ? 1 : v;
     save();
     return;
   }
@@ -13940,14 +14203,12 @@ $('#v-char').addEventListener('change', e => {
     const P = t && t.pokemon[+el.dataset.j];
     if (!P) return;
     const v = el.value.replace(/\s+/g, '');
-    const x = tuneOf(P, true).st.find(q => q.st === el.dataset.tunest);
-    if (!x) return;
-    if (!FRAC_RE.test(v) || !(+v.split('/')[1] > 0)) {
+    if (v && !fracOk(v)) {
       toast('비율을 1/6 처럼 적어 주세요');
-      el.value = x.v;
+      el.value = '';
       return;
     }
-    x.v = v;
+    tuneStSet(P, el.dataset.tunest, v);
     save();
     refreshTrainer(t);
     return;
@@ -14832,6 +15093,10 @@ $('#v-char').addEventListener('click', async e => {
           }
         : null
       : P;
+  if (TUNE_ACTS[b.dataset.act]) {
+    if (P) await TUNE_ACTS[b.dataset.act]({ T, P, b, rf });
+    return;
+  }
   switch (b.dataset.act) {
     case 'fav':
       FAV.toggle(b.dataset.fk, b.dataset.fid);
@@ -15411,41 +15676,6 @@ $('#v-char').addEventListener('click', async e => {
       T.unique.splice(j, 1);
       rf();
       break;
-    case 'tuneAdd': {
-      const sel = $(`[data-tuneadd="${P.id}"]`),
-        vi = $(`[data-tuneaddv="${P.id}"]`);
-      const v = String((vi || {}).value || '').replace(/\s+/g, '');
-      if (!sel || !FRAC_RE.test(v) || !(+v.split('/')[1] > 0)) {
-        toast('비율을 1/6 처럼 적어 주세요');
-        break;
-      }
-      tuneOf(P, true).st.push({ st: sel.value, v });
-      rf();
-      toast(`「${sel.value}」 ${v} — 이 포켓몬만`);
-      break;
-    }
-    case 'tuneDel': {
-      const T0 = tuneOf(P, true);
-      T0.st = T0.st.filter(x => x.st !== b.dataset.k);
-      rf();
-      break;
-    }
-    case 'tuneItemCopy': {
-      const T0 = tuneOf(P, true);
-      const bs = tuneItemBase(P);
-      if (T0.item.trim() && !(await ask('지금 적어 둔 소지품 구문을 DB 구문으로 바꿀까요?', '바꾸기'))) break;
-      T0.item = bs;
-      T0.itemName = P.item;
-      rf();
-      break;
-    }
-    case 'tuneItemClr': {
-      const T0 = tuneOf(P, true);
-      T0.item = '';
-      T0.itemName = '';
-      rf();
-      break;
-    }
     case 'addP': {
       const p = newPoke();
       applySheetTpl(T, p);
@@ -15616,20 +15846,6 @@ $('#v-char').addEventListener('click', async e => {
       save();
       renderChar();
       toast(o.priv ? '비공개로 두었습니다 · 같은 비밀구를 적은 브라우저와 GM 만 봅니다' : '공개로 바꿨습니다');
-      break;
-    }
-    case 'tuneFx': {
-      const C = tuneCands(P);
-      const sel = $(`[data-tunefx="${P.id}"]`);
-      const c = C[+(sel || {}).value];
-      if (c) fxOpen(T, P, c.kind, c.name, c.slot);
-      break;
-    }
-    case 'tuneFxK': {
-      const C = tuneCands(P);
-      const n = b.dataset.name;
-      const c = C.find(x => FXK(x.name) === n);
-      fxOpen(T, P, c ? c.kind : 'pot', c ? c.name : n, c ? c.slot : null);
       break;
     }
     case 'fx': {

@@ -769,16 +769,63 @@ html.modal-on #mk{overflow:hidden}
 /* 10-22 망령: 특성 · 포텐셜로 오른 종족치 */
 #mk .st.bup .gb{outline:2px solid var(--blue,#2563eb);outline-offset:1px}
 #mk .bupnote{display:flex;flex-direction:column;gap:2px;margin-top:6px;padding:6px 8px;border-radius:8px;background:var(--sunk,#f3f5f9)}
-#mk .tune{display:flex;flex-direction:column;gap:10px}
-#mk .tune .tbox{border:1px solid var(--line,#e3e6ee);border-radius:10px;padding:10px 12px;background:var(--surface,#fff)}
-#mk .tune .tbox>.row{gap:8px;flex-wrap:wrap;align-items:baseline}
-#mk .tune .tscroll{overflow-x:auto;margin-top:6px}
-#mk .tune .ttbl{border-collapse:collapse;width:100%;font-size:13px}
-#mk .tune .ttbl th,#mk .tune .ttbl td{padding:4px 8px;border-bottom:1px solid var(--line,#e3e6ee);text-align:left;white-space:nowrap}
-#mk .tune .ttbl th{font-weight:600;color:var(--muted,#667);font-size:12px}
+/* 12-25 망령 「상세 조정 ui 개선」: 칸을 두 줄 격자로 · 고르는 것은 단추 줄 · 맨 위에 지금 조정 요약 */
+#mk .tune{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:10px;align-items:start}
+#mk .tune .tbox{border:1px solid var(--line,#e3e6ee);border-radius:12px;padding:12px 14px;background:var(--surface,#fff);min-width:0}
+#mk .tune .tbox.full,#mk .tune .tsum{grid-column:1/-1}
+#mk .tune .thead{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+#mk .tune .thead b{font-size:14px}
+#mk .tune .tnote{margin:8px 0 0}
+#mk .tune .tbar{gap:6px;flex-wrap:wrap;margin:6px 0}
+#mk .tune .tsum{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:8px 12px;border-radius:12px;background:var(--sunk,#f3f5f9)}
+#mk .tune .tsumc{display:flex;flex-wrap:wrap;gap:5px;flex:1;min-width:180px}
+#mk .tune .tsumb{gap:6px;flex-wrap:wrap}
+#mk .tune .tchip{font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;background:var(--accent-soft);color:var(--accent);white-space:nowrap}
+#mk .tune .tseg{display:inline-flex;flex-wrap:wrap;gap:4px}
+#mk .tune .tseg button,#mk .tune .ttog,#mk .tune .tlines button{font:inherit;font-size:12.5px;min-height:28px;padding:2px 10px;border-radius:8px;border:1px solid var(--line,#e3e6ee);background:var(--surface,#fff);color:inherit;cursor:pointer}
+#mk .tune .tseg button:hover,#mk .tune .ttog:hover,#mk .tune .tlines button:hover{border-color:var(--accent)}
+#mk .tune .tseg button.on,#mk .tune .ttog.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+#mk .tune .tseg button.cur{border-color:var(--accent);color:var(--accent);font-weight:600}
+#mk .tune .tfld{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;margin-top:8px}
+#mk .tune .tlab{font-size:12px;color:var(--muted,#667);min-width:64px}
+#mk .tune .tstep{display:inline-flex;align-items:center;gap:6px;margin-right:10px}
+#mk .tune .tstep>span{font-size:12px;color:var(--muted,#667)}
+#mk .tune .tstep b{min-width:26px;text-align:center}
+#mk .tune .tcprev{margin-top:10px;padding:8px 10px;border-radius:8px;background:var(--sunk,#f3f5f9)}
+#mk .tune .tladder{display:flex;gap:4px;margin-bottom:6px}
+#mk .tune .tladder span{flex:1;text-align:center;font-family:var(--mono,monospace);font-size:12px;padding:3px 0;border-radius:6px;background:var(--surface,#fff);border:1px solid transparent}
+#mk .tune .tladder span small{display:block;font-size:10px;color:var(--muted,#667)}
+#mk .tune .tladder span.on{border-color:var(--accent);color:var(--accent);font-weight:700}
+#mk .tune .tsts{display:flex;flex-direction:column}
+#mk .tune .tst{display:grid;grid-template-columns:minmax(150px,1.1fr) minmax(0,2.4fr) 86px;gap:6px 10px;align-items:center;padding:6px 0 6px 10px;border-bottom:1px solid var(--line,#e3e6ee);border-left:3px solid var(--line,#e3e6ee)}
+#mk .tune .tst:last-child{border-bottom:0}
+#mk .tune .tst.k-회복{border-left-color:var(--ok)}
+#mk .tune .tst.k-대미지{border-left-color:var(--warn)}
+#mk .tune .tst.k-흡수{border-left-color:var(--blue)}
+#mk .tune .tst.mod{background:var(--accent-soft)}
+#mk .tune .tstn{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline;min-width:0}
+#mk .tune .tsrc{color:var(--blue)}
+#mk .tune .tq input{width:64px;min-height:28px;padding:2px 6px;font-size:12.5px}
+#mk .tune .tfin{display:flex;align-items:center;justify-content:flex-end;gap:4px;font-size:14px}
+#mk .tune .titeff{margin:0 0 6px}
+#mk .tune .titem{width:100%;font-family:var(--mono,monospace);font-size:12.5px;margin-top:6px}
+#mk .tune .tlines{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+#mk .tune .tlines button{font-size:11.5px;min-height:24px;padding:1px 8px;color:var(--muted,#667)}
+#mk .tune .tars{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:8px}
+#mk .tune .tar{border:1px solid var(--line,#e3e6ee);border-radius:10px;padding:8px 10px;min-width:0}
+#mk .tune .tarh{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#mk .tune .tarh b{min-width:0;overflow-wrap:anywhere}
+#mk .tune .tbadge{font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;background:var(--sunk2);color:var(--muted,#667);white-space:nowrap}
+#mk .tune .tar.s-own .tbadge{background:var(--ok-soft);color:var(--ok)}
+#mk .tune .tar.s-rm .tbadge{background:var(--blue-soft);color:var(--blue)}
+#mk .tune .tar.s-sug{border-style:dashed}
+#mk .tune .tar.s-sug .tbadge{background:var(--accent-soft);color:var(--accent)}
+#mk .tune .tar.s-stale .tbadge,#mk .tune .tar.s-man .tbadge{background:var(--warn-soft);color:var(--warn)}
+#mk .tune .tar.s-sug .tpre{opacity:.85}
+#mk .tune .tpre i{font-style:normal;font-family:var(--body);font-size:11px;color:var(--accent)}
+@media(max-width:700px){#mk .tune .tst{grid-template-columns:minmax(0,1fr) auto}#mk .tune .tst .tq{grid-column:1/-1;grid-row:2}#mk .tune .tseg button,#mk .tune .ttog{min-height:36px}#mk .tune .tq input{min-height:36px;width:52px;flex:none}#mk .tune .tq{flex-wrap:nowrap}#mk .tune .tq button{flex:1;padding:2px 0;min-width:0}}
 #mk .tune .mono{font-family:var(--mono,monospace)}
 #mk .tune .tpre{margin:4px 0 0;padding:6px 8px;border-radius:8px;background:var(--sunk,#f3f5f9);font-family:var(--mono,monospace);font-size:12px;white-space:pre-wrap}
-#mk .tune .tauto{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-top:6px}
 #mk .fed{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px}
 #mk .fedf{display:flex;flex-direction:column;gap:6px;min-width:0}
 #mk .fedf .lbl{display:flex;flex-direction:column;gap:3px}
@@ -850,8 +897,6 @@ html.modal-on #mk{overflow:hidden}
 @media (max-width:800px){#mk .ph{grid-template-columns:44px minmax(0,1fr) auto}}
 @media (max-width:600px){#mk .ph{grid-template-columns:44px minmax(0,1fr)}#mk .ph>.pmain{grid-column:2/-1}#mk .ph>.pexcl{grid-column:1/-1;grid-row:auto;min-width:0}#mk .ph>.pact{grid-column:1/-1;grid-row:auto;justify-content:flex-end;flex-wrap:wrap;margin:0;align-self:auto}}
 /* 10-23 망령: 상세 조정 급소 규칙 */
-#mk .tune .tcrit{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:6px;align-items:center}
-#mk .tune .tcrit label{display:inline-flex;align-items:center;gap:6px}
 
 /* 포켓몬 머리: 타입은 이름과 Lv 사이, 특성은 전용 카드와 같은 모양으로 나란히 (2026-10-24) */
 #mk .pntypes{display:inline-flex;flex-wrap:nowrap;gap:3px;font:12px/1 var(--sans,inherit)}

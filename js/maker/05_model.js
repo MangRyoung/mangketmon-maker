@@ -823,12 +823,14 @@ function extHtml(t, ti) {
   ${String(t.dexFw) === '3' ? dexPartsHtml(t, `data-tdexp data-i="${ti}"`) : ''}</div></div>`;
 }
 function tuneDexBox(t, p, D) {
-  const own = p.dexFw != null && p.dexFw !== '';
-  const cur = own ? String(p.dexFw) : String(t.dexFw || '0');
-  return `<section class="tbox"><div class="row"><b>해석 차단</b><span class="small muted">상대의 『포켓몬 도감』 · 데이터 해석을 막는다 · 오레마스가 불러오면 배틀에 그대로 걸린다</span></div>
-  <div class="tcrit"><label>차단 <select data-dexfw="lv" ${D}><option value="" ${own ? '' : 'selected'}>트레이너 기본값 따름 (지금: ${esc(dexName(t.dexFw || '0'))})</option>${DEXFW.map(([v, l]) => `<option value="${v}" ${own && String(p.dexFw) === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
-   ${own && cur === '3' ? dexPartsHtml(p, `data-dexfw="p" ${D}`) : ''}</div>
-  <p class="small faint" style="margin:6px 0 0">배틀 중에는 GM 이 도감 창에서 바꿀 수 있다. 「1회 차단」은 첫 해석을 막으면 저절로 풀린다.</p></section>`;
+  const own = dexOwn(p);
+  const cur = own ? String(p.dexFw) : '';
+  const eff = DEXFW.find(x => x[0] === (own ? cur : String(t.dexFw || '0'))) || DEXFW[0];
+  const opts = [['', '트레이너 기본값']].concat(DEXFW.map(([v, l]) => [v, l.split(' — ')[0]]));
+  return `<section class="tbox">${tuneHead('해석 차단', '상대의 『포켓몬 도감』 · 데이터 해석을 막는다', own ? 'dex' : '', D)}
+  <div class="tfld">${tuneSeg('tuneDex', 'lv', D, cur, opts)}</div>
+  ${own && cur === '3' ? `<div class="tfld">${dexPartsHtml(p, `data-dexfw="p" ${D}`)}</div>` : ''}
+  <p class="small tnote"><b>${esc(eff[1].split(' — ')[0])}</b>${own ? '' : ' (트레이너 기본값)'}${eff[1].includes(' — ') ? ' — ' + esc(eff[1].split(' — ')[1]) : ''}<span class="faint"> · 배틀 중에는 GM 이 도감 창에서 바꿀 수 있다</span></p></section>`;
 }
 function spHtml(t, ti) {
   const L = t.sps || [];
