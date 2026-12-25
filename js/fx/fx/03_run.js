@@ -240,23 +240,21 @@
   function stackOf(self, name, ctx) {
     return stackCap(self, name) || +(ctx && ctx.stack) || 1;
   }
-  /* m 에 이 이름의 효과가 지금 몇 번 쌓여 있는가 (안 걸려 있으면 0) — 웹툴의 「이미 걸려 있다」 창이 본다 */
-  function stackNow(m, name) {
-    const nm = String(name || '')
-      .replace(/[『』]/g, '')
-      .trim();
+  /* m 에 이 이름의 효과가 지금 몇 번 쌓여 있는가 (안 걸려 있으면 0). from 을 주면 그 이름의 포켓몬들이 건 것만 — 웹툴의 「이미 걸려 있다」 창 · 「중첩 3/5」 꼬리표가 본다 */
+  function stackNow(m, name, from) {
     const F = m.fx || {};
-    let n = 0;
-    for (const e of [...(F.mods || []), ...(F.prio || []), ...(F.mults || [])]) {
-      if (
-        String(e.name || '')
-          .replace(/[『』]/g, '')
-          .trim() !== nm
-      )
-        continue;
-      n = Math.max(n, +e.stack || 1, ...Object.values(e.cnt || {}));
-    }
-    return n;
+    const bare = x =>
+      String(x || '')
+        .replace(/[『』]/g, '')
+        .trim();
+    const mine = key => {
+      const [nm, src] = String(key || '').split(' ← ');
+      if (bare(nm) !== bare(name)) return false;
+      return !from || from.some(f => src === f || String(src).startsWith(f + ' '));
+    };
+    const hits = [...(F.mods || []), ...(F.prio || []), ...(F.mults || [])].filter(e => mine(e.key));
+    const ranks = Object.keys(F.rkn || {}).filter(k => mine(k.split('|')[0]));
+    return Math.max(0, ...hits.flatMap(e => [+e.stack || 1, ...Object.values(e.cnt || {})]), ...ranks.map(k => F.rkn[k]));
   }
   /* 11-08 「조건 명중」: h = {move, defTypes, moveTypes} (웹툴 공격 적용 뒤) */
   function hitOk(op, h) {
