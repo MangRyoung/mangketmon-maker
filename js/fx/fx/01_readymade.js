@@ -320,6 +320,16 @@
     const r0 = autoOf0(m, kind, name);
     return kind === 'trait' ? traitTune2(m, name, traitTune(m, name, frontFix(m, r0))) : r0;
   }
+  /* 12-25 망령 「오리지널 소지품은 상세 조정에 넣어서 작동」: 시트에 적어 둔 소지품(itemOwn)은 같은 이름의 레디메이드를 쓰지 않는다 */
+  function sheetItem(m, name) {
+    const nk = v =>
+      String(v || '')
+        .replace(/『|』/g, '')
+        .trim();
+    return [m, ...((m && m.items2) || [])].some(
+      x => x && x.itemOwn && nk(x.item) === name && nk(x.itemOwn.name) === name && (x.itemOwn.eff || x.itemOwn.auto)
+    );
+  }
   function autoOf0(m, kind, name) {
     name = String(name || '')
       .replace(/『|』/g, '')
@@ -330,6 +340,7 @@
         { name, src: 'own' },
         own
       ); /* 11-03 21:58 망령 「어태커 · 에이스 자동화가 안 들어가 있다」: 시트 구문 칸이 비었거나 못 읽는 글(ops 0개)이면 레디메이드로 넘어간다 — 예전엔 빈 시트 구문이 레디메이드를 가렸다 */
+    if (kind === 'item' && sheetItem(m, name)) return null;
     if (kind === 'pot' && m && m.tid) {
       const bt = (((window.OM_APP || {}).ST || {}).state || {}).battle;
       const tr = bt && bt.trainers && bt.trainers[m.tid];

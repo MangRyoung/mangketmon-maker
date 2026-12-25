@@ -189,16 +189,25 @@ function tuneSuggest(p, c) {
     return null;
   }
 }
-/* 구문 칸 하나의 지금 상태: own 이 포켓몬만의 구문 · rm 같은 이름의 레디메이드 · man 레디메이드는 있으나 손으로 · sug 추천 있음 · none */
+/* 구문 칸 하나의 지금 상태: own 이 포켓몬만의 구문 · rm 같은 이름의 레디메이드 · man 레디메이드는 있으나 손으로 · rule 소지품 구문(소지품 사양 칸)이 이미 처리 · sug 추천 있음 · none */
 function tuneAutoState(p, c) {
   const own = String((p.auto || {})[FXK(c.name)] || '').trim();
   if (own) return { st: 'own', dsl: own };
-  const rm = fxRm(c.kind, c.name);
+  const rm = fxRm(c.kind, c.name, p);
   if (rm && rm.ops && rm.ops.length) return { st: rm.manual ? 'man' : 'rm', dsl: OM_FX.unparse(rm.ops).join('\n') };
+  const rule = c.kind === 'item' ? tuneItemBase([p, ...(p.items2 || [])].find(x => x && x.item === c.name)) : '';
+  if (rule) return { st: 'rule', dsl: rule };
   const sug = tuneSuggest(p, c);
   return sug ? { st: 'sug', dsl: sug.dsl, clean: sug.clean } : { st: 'none', dsl: '' };
 }
-const TUNE_AUTO_LAB = { own: '구문 ✓', rm: '레디메이드 자동', man: '레디메이드 · 손으로', sug: '추천 있음', none: '구문 없음' };
+const TUNE_AUTO_LAB = {
+  own: '구문 ✓',
+  rm: '레디메이드 자동',
+  man: '레디메이드 · 손으로',
+  rule: '소지품 구문으로 돎',
+  sug: '추천 있음',
+  none: '구문 없음'
+};
 /* 구문 이름이 지금 시트의 어느 칸과도 안 맞는 것 (포텐셜 이름을 바꾼 뒤 남은 옛 구문) */
 function tuneStale(p) {
   const C = tuneCands(p);
@@ -225,6 +234,7 @@ function tuneAutoBox(p, D) {
   const sum = [
     ['own', '구문'],
     ['rm', '레디메이드'],
+    ['rule', '소지품 구문'],
     ['sug', '추천'],
     ['none', '없음']
   ]
@@ -285,21 +295,110 @@ const TUNE_ITEM_LINES = [
   '버티기 HP 가득',
   '소모품'
 ];
-function tuneItemBox(p, T, D) {
+const tuneLineBtns = (D, k) =>
+  `<div class="tlines">${TUNE_ITEM_LINES.map(l => `<button type="button" data-act="tuneItemLine" ${D} data-k="${k}" data-v="${esc(l)}">+ ${esc(l)}</button>`).join('')}</div>`;
+/* 소지품 칸: 0 = 1번 칸(포켓몬 자신), 1 · 2 = p.items2 */
+const slotOf = (p, k) => (+k ? (p.items2 || [])[+k - 1] : p);
+/* 12-25 망령 「오리지널 소지품도 여기 넣어서 작동」: 이 포켓몬 시트에만 있는 소지품(itemOwn)을 창을 열지 않고 바로 적는다 */
+function ownItemForm(p, k, D) {
+  const x = slotOf(p, k);
+  const o = ownItem(x);
+  const F = f => `data-ownf="${f}" ${D} data-k="${k}"`;
+  const inDb = idx.items.get(x.item);
+  return `<div class="town">
+  <div class="tfld"><input class="tonm" ${F('name')} value="${esc(o.name)}" aria-label="소지품 이름" placeholder="이름"><input class="tosk" ${F('sock')} value="${esc(o.sock || '-')}" aria-label="소켓" title="소켓"><button type="button" class="ttog${o.cons ? ' on' : ''}" data-act="ownCons" ${D} data-k="${k}" aria-pressed="${!!o.cons}">소모품</button></div>
+  <label class="tlab">효과 글<textarea class="titem" ${F('eff')} rows="3" placeholder="예) 턴 종료 시 「HP」를 1/16만큼 회복한다">${esc(brN(o.eff || ''))}</textarea></label>
+  <label class="tlab">구문 <span class="faint">비우면 효과 글을 읽는다</span><textarea class="titem" ${F('auto')} rows="3" placeholder="예) 턴 종료: 회복 1/16">${esc(o.auto || '')}</textarea></label>
+  ${tuneLineBtns(D, k)}
+  <div class="small" id="ownPrev-${p.id}-${k}">${ownItemPrev(o)}</div>
+  <div class="row tbar"><button type="button" class="btn sm" data-act="ownGen" ${D} data-k="${k}">효과 글에서 구문 뽑기</button>${inDb ? `<button type="button" class="btn sm ghost" data-act="ownDrop" ${D} data-k="${k}">소지품 DB 것으로 되돌리기</button>` : ''}</div></div>`;
+}
+const ownRuleOf = o => window.OM_ITEMRULE.fromEff(o.name, (o.cons ? '소모품/' : '') + (o.eff || ''));
+/* 배틀이 이 오리지널을 어떻게 읽는지: 구문이 있으면 구문, 없으면 효과 글 */
+function ownItemPrev(o) {
+  if (!fxReady() || !window.OM_ITEMRULE) return '';
+  if (String(o.auto || '').trim()) return tuneItemPrev(o.auto);
+  const IR = window.OM_ITEMRULE;
+  const r = ownRuleOf(o);
+  return IR.has(r)
+    ? `<b>효과 글에서 읽은 것</b><pre class="tpre">${esc(IR.toText(r))}</pre>`
+    : '<span class="faint">소지품 구문으로 읽은 것이 없다 — 아래 「자동화 구문」 칸에서 따로 걸 수 있다</span>';
+}
+/* 오리지널 칸의 글자를 고칠 때. done = 칸을 떠났을 때(다시 그린다 — 단추를 누르며 떠난 것이면 그 누름이 먼저 먹게 조금 늦춘다) */
+function ownFieldEdit(el, done) {
+  const t = S.trainers[+el.dataset.i];
+  const P = t && t.pokemon[+el.dataset.j];
+  const x = P && slotOf(P, el.dataset.k);
+  const o = x && ownItem(x);
+  if (!o) return;
+  const f = el.dataset.ownf;
+  if (f === 'name') {
+    if (!done) return;
+    if (!el.value.trim()) {
+      el.value = o.name;
+      return toast('이름을 입력하세요');
+    }
+    ownRename(P, x, el.value.trim());
+  } else o[f] = el.value;
+  save();
+  const pv = $(`#ownPrev-${P.id}-${el.dataset.k}`);
+  if (pv) pv.innerHTML = ownItemPrev(o);
+  if (done) setTimeout(() => refreshTrainer(t), 250);
+}
+/* 이름을 바꾸면 그 이름으로 걸어 둔 자동화 구문도 따라간다 */
+function ownRename(P, x, name) {
+  const old = FXK(x.item);
+  x.item = x.itemOwn.name = name;
+  if (P.auto && P.auto[old] && old !== FXK(name)) {
+    P.auto[FXK(name)] = P.auto[old];
+    delete P.auto[old];
+  }
+}
+/* 지금 소지품(DB)을 이 포켓몬만의 오리지널로 옮겨 적는다. 소지품 구문으로 못 옮기는 레디메이드는 자동화 구문으로 */
+function ownFromDb(P, k) {
+  const x = slotOf(P, k);
+  const r = idx.items.get(x.item) || [];
+  const T = tuneOf(P);
+  const tuned = T.item.trim() && T.itemName === x.item ? T.item.trim() : '';
+  const auto = tuned || tuneItemBase(x);
+  const rm = fxRm('item', x.item);
+  x.itemOwn = { name: x.item, kind: r[0] || '오리지널', cons: r[3] === 'O', sock: r[5] || '-', eff: brN(r[4] || ''), auto };
+  if (tuned) TUNE_RESET.item(P);
+  const key = FXK(x.item);
+  if (!auto && rm && !rm.manual && (rm.ops || []).length && !(P.auto || {})[key]) {
+    P.auto = P.auto || {};
+    P.auto[key] = OM_FX.unparse(rm.ops).join('\n');
+  }
+}
+function tuneDbItem(p, T, D) {
   const it = itemRow(p);
   const base = fxReady() ? tuneItemBase(p) : '';
   const stale = T.item.trim() && T.itemName && T.itemName !== p.item;
-  const head = tuneHead('소지품 사양', p.item ? `『${p.item}』 · 이 포켓몬이 들었을 때만` : '', T.item.trim() ? 'item' : '', D);
-  if (!p.item)
-    return `<section class="tbox">${head}<div class="row tbar"><span class="small faint">소지품이 없다</span><button class="btn pri sm" data-act="pickItem" ${D}>+ 소지품 고르기</button></div></section>`;
-  return `<section class="tbox">${head}
-  ${it ? `<div class="small titeff">${rich(it[4])}</div>` : ''}
+  return `${it ? `<div class="small titeff">${rich(it[4])}</div>` : ''}
   ${base ? `<details class="small"><summary>소지품 DB 구문 ${it && String(it[7] || '').trim() ? '' : '(효과 글에서 읽은 것)'}</summary><pre class="tpre">${esc(base)}</pre></details>` : ''}
   ${stale ? `<p class="small warn">『${esc(T.itemName)}』용으로 적은 구문이다 — 지금 소지품과 달라 배틀에서 쓰이지 않는다</p>` : ''}
   <textarea class="titem" data-tuneitem="${p.id}" ${D} rows="3" placeholder="비우면 소지품 DB 구문 그대로 · 예) 턴 종료: 회복 1/8">${esc(T.item)}</textarea>
-  <div class="tlines">${TUNE_ITEM_LINES.map(l => `<button type="button" data-act="tuneItemLine" ${D} data-v="${esc(l)}">+ ${esc(l)}</button>`).join('')}</div>
+  ${tuneLineBtns(D, 0)}
   <div class="small" id="tunePrev-${p.id}">${fxReady() ? tuneItemPrev(T.item) : ''}</div>
-  ${base ? `<div class="row tbar"><button class="btn sm" data-act="tuneItemCopy" ${D}>DB 구문 가져와 고치기</button></div>` : ''}</section>`;
+  ${base ? `<div class="row tbar"><button class="btn sm" data-act="tuneItemCopy" ${D}>DB 구문 가져와 고치기</button></div>` : ''}`;
+}
+/* 소지품 칸 하나: 비었으면 고르기 · 만들기, 오리지널이면 바로 적는 칸, DB 소지품이면 효과와 「오리지널로 바꾸기」 */
+function tuneItemSlot(p, k, T, D) {
+  const x = slotOf(p, k);
+  const own = ownItem(x);
+  const A = `${D} data-k="${k}"`;
+  const pick = `<button type="button" class="btn sm" ${k ? `data-act="pickItemX" ${D} data-k="${k - 1}"` : `data-act="pickItem" ${D}`}>${x.item ? '바꾸기' : 'DB 에서 고르기'}</button>`;
+  const make = `<button type="button" class="btn sm ${x.item ? '' : 'pri'}" data-act="ownNew" ${A}>${x.item ? '이 포켓몬만의 오리지널로 바꾸기' : '+ 오리지널 만들기'}</button>`;
+  const head = `<div class="tith">${(p.items2 || []).length ? `<span class="kindb">소지품 ${k + 1}</span>` : ''}${x.item ? `${itemIco(x.item)}<b>${esc(x.item)}</b>` : '<span class="small faint">소지품이 없다</span>'}${own ? '<span class="tbadge own">오리지널 · 이 포켓몬만</span>' : ''}<span class="sp"></span>${own ? '' : make}${pick}</div>`;
+  if (!x.item) return head;
+  if (own) return head + ownItemForm(p, k, D);
+  const r = itemRow(x);
+  return head + (k ? (r ? `<div class="small titeff">${rich(r[4])}</div>` : '') : tuneDbItem(p, T, D));
+}
+function tuneItemBox(p, T, D) {
+  const slots = [0, ...(p.items2 || []).map((x, i) => i + 1)];
+  return `<section class="tbox${slots.some(k => ownItem(slotOf(p, k))) || slots.length > 1 ? ' full' : ''}">${tuneHead('소지품 사양', '이 포켓몬이 들었을 때만 · 소지품 DB 는 그대로', T.item.trim() ? 'item' : '', D)}
+  <div class="titg">${slots.map(k => `<div class="tits">${tuneItemSlot(p, k, T, D)}</div>`).join('')}</div></section>`;
 }
 /* 12-25: 탭 맨 위 한 줄 — 지금 이 포켓몬에 걸린 조정을 한눈에, 다른 포켓몬 것 가져오기 · 파티에 퍼뜨리기 · 모두 기본으로 */
 /* 꼬리표마다 이미 피한 HTML 조각을 돌려준다 */
@@ -307,6 +406,7 @@ function tuneSumChips(p, T) {
   const c = T.crit;
   const L = T.st.map(x => tuneStIco(x.st) + esc(`${x.st} ${x.v}`));
   if (T.item.trim()) L.push('소지품 구문');
+  [p, ...(p.items2 || [])].filter(ownItem).forEach(x => L.push('오리지널 소지품 ' + esc(x.item)));
   if (Object.keys(c).length)
     L.push(
       '급소 ' +
@@ -398,9 +498,43 @@ const TUNE_ACTS = {
     toast(`${rest.length}마리에게 넣었습니다`);
   },
   tuneItemLine({ P, b, rf }) {
-    const T0 = tuneOf(P, true);
-    T0.item = [T0.item.trim(), b.dataset.v].filter(Boolean).join('\n');
-    T0.itemName = P.item;
+    const add = v => [String(v || '').trim(), b.dataset.v].filter(Boolean).join('\n');
+    const o = ownItem(slotOf(P, b.dataset.k));
+    if (o) o.auto = add(o.auto);
+    else {
+      const T0 = tuneOf(P, true);
+      T0.item = add(T0.item);
+      T0.itemName = P.item;
+    }
+    rf();
+  },
+  ownNew({ P, b, rf }) {
+    const x = slotOf(P, b.dataset.k);
+    if (x.item) ownFromDb(P, b.dataset.k);
+    else {
+      x.item = '오리지널 소지품';
+      x.itemOwn = { name: x.item, kind: '오리지널', cons: false, sock: '-', eff: '', auto: '' };
+    }
+    rf();
+  },
+  ownCons({ P, b, rf }) {
+    const o = ownItem(slotOf(P, b.dataset.k));
+    o.cons = !o.cons;
+    rf();
+  },
+  ownGen({ P, b, rf }) {
+    const o = ownItem(slotOf(P, b.dataset.k));
+    const IR = window.OM_ITEMRULE;
+    if (!IR) return toast('구문 스크립트를 아직 불러오는 중입니다');
+    const r = ownRuleOf(o);
+    if (!IR.has(r)) return toast('효과 글에서 소지품 구문으로 읽을 수 있는 것이 없습니다');
+    o.auto = IR.toText(r);
+    rf();
+  },
+  async ownDrop({ P, b, rf }) {
+    const x = slotOf(P, b.dataset.k);
+    if (!(await ask(`「${esc(x.item)}」에 이 포켓몬만 적어 둔 것을 지우고 소지품 DB 것으로 되돌릴까요?`, '되돌리기'))) return;
+    delete x.itemOwn;
     rf();
   },
   async tuneItemCopy({ P, rf }) {

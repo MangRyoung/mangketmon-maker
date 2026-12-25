@@ -344,7 +344,7 @@ function loadFx() {
   const one = src =>
     new Promise((res, rej) => {
       const s = document.createElement('script');
-      s.src = FX_SRC + src + '?v=202612251620au';
+      s.src = FX_SRC + src + '?v=202612251615ow';
       s.onload = () => res();
       s.onerror = () => rej(new Error(src));
       document.head.appendChild(s);
@@ -402,12 +402,16 @@ function ownItem(p) {
   const o = p && p.itemOwn;
   return o && typeof o === 'object' && o.name && o.name === p.item ? o : null;
 }
+/* 12-25 망령 「오리지널 소지품도 소지품 DB 가 아니라 저기(상세 조정) 넣어서 작동시키는 게」: 시트에 효과 · 구문을 적어 두었으면 DB 에 같은 이름이 있어도 시트 것이 먼저다 */
+function ownItemOn(p) {
+  const o = ownItem(p);
+  return o && (String(o.eff || '').trim() || String(o.auto || '').trim() || !(idx.items && idx.items.get(p.item))) ? o : null;
+}
 function itemRow(p) {
   if (!p || !p.item) return null;
-  const r = idx.items && idx.items.get(p.item);
-  if (r) return r;
-  const o = ownItem(p);
-  return o ? [o.kind || '오리지널', o.name, '', o.cons ? 'O' : '-', o.eff || '', o.sock || '-', '이 포켓몬만 (DB 에 없음)', o.auto || ''] : null;
+  const o = ownItemOn(p);
+  if (!o) return (idx.items && idx.items.get(p.item)) || null;
+  return [o.kind || '오리지널', o.name, '', o.cons ? 'O' : '-', o.eff || '', o.sock || '-', '이 포켓몬만', o.auto || ''];
 }
 /* 소지품 칸 (10-24 망령): 기본 1칸(p.item) + 조건에 따라 2 · 3번 칸(p.items2 = [{item, itemOwn}]) */
 function itemSlotsHtml(p, ti, pi) {
@@ -415,9 +419,9 @@ function itemSlotsHtml(p, ti, pi) {
   const A = (act, k) => `data-act="${act}" data-i="${ti}" data-j="${pi}" data-k="${k}"`;
   return `${X.map((x, k) => {
     const r = itemRow(x),
-      ow = ownItem(x) && !idx.items.get(x.item);
+      ow = ownItemOn(x);
     return `<div class="islot"><span class="islk">소지품 ${k + 2}</span><button class="pickbtn" ${A('pickItemX', k)}>${x.item ? `<b>${esc(x.item)}</b>${ilockChip(x.item)}<span class="sp"></span><span class="faint small">${ow ? '오리지널 · 시트에만' : r ? '소켓 ' + esc(r[5]) : 'DB에 없음'}</span>` : '<span class="ph0">소지품 검색…</span>'}</button><button type="button" class="btn sm ghost danger" ${A('delItemX', k)} aria-label="소지품 ${k + 2}번 칸 지우기" title="이 칸 지우기">×</button></div>
-  ${r ? `<div class="effbox"><b>${esc(x.item)}</b> ${rich(r[4])} ${ow ? `<span class="faint">· 오리지널 (이 포켓몬만 · DB 에 없음)${r[3] === 'O' ? ' · 소모품' : ''}</span> <button class="btn sm" ${A('ownItemX', k)}>수정</button>` : r[6] && r[6] !== '-' ? `<span class="faint">· ${esc(r[6])}</span>` : ''}<span class="fxrow">${fxAutoBtn(p, 'item', x.item, ti, pi)}</span></div>` : x.item ? `<div class="effbox"><b>${esc(x.item)}</b> DB에 없는 소지품입니다. <button class="btn sm" ${A('ownItemX', k)}>이 포켓몬만 쓰는 오리지널로 효과 적기</button></div>` : ''}`;
+  ${r ? `<div class="effbox"><b>${esc(x.item)}</b> ${rich(r[4])} ${ow ? `<span class="faint">· 오리지널 (이 포켓몬만)${r[3] === 'O' ? ' · 소모품' : ''}</span> <button class="btn sm" ${A('ownItemX', k)}>수정</button>` : r[6] && r[6] !== '-' ? `<span class="faint">· ${esc(r[6])}</span>` : ''}<span class="fxrow">${fxAutoBtn(p, 'item', x.item, ti, pi)}</span></div>` : x.item ? `<div class="effbox"><b>${esc(x.item)}</b> DB에 없는 소지품입니다. <button class="btn sm" ${A('ownItemX', k)}>이 포켓몬만 쓰는 오리지널로 효과 적기</button></div>` : ''}`;
   }).join('')}
  <div class="row islot-add"><button type="button" class="btn sm" data-act="addItemX" data-i="${ti}" data-j="${pi}" ${X.length >= 2 ? 'disabled' : ''}>＋ 소지품 칸</button><span class="small faint">기본 1칸 · 조건에 따라 최대 3칸 (${1 + X.length}/3)</span></div>`;
 }
@@ -456,10 +460,10 @@ function fxEffOf(p, kind, name, slot) {
   const i = p.pots.indexOf(name);
   return i >= 0 ? potEffOf(p, i) : '';
 }
-function fxRm(kind, name) {
+function fxRm(kind, name, p) {
   if (!fxReady() || !name) return null;
   try {
-    return OM_FX.autoOf({ auto: {} }, kind, name);
+    return OM_FX.autoOf({ auto: {}, ...(kind === 'item' && p ? { item: p.item, itemOwn: p.itemOwn, items2: p.items2 } : {}) }, kind, name);
   } catch (e) {
     return null;
   }
@@ -469,7 +473,7 @@ function fxAutoBtn(p, kind, name, ti, pi, slot) {
   if (!fxReady()) return fxRetryBtn();
   const K = OM_FX;
   const own = String((p.auto || {})[FXK(name)] || '').trim();
-  const base = fxRm(kind, name);
+  const base = fxRm(kind, name, p);
   const has = !!own;
   const rmHas = !!(base && base.ops && base.ops.length && !base.manual);
   let ttl = '';

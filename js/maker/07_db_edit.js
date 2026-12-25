@@ -1091,14 +1091,6 @@ function openOwnItem(P, name, done) {
     if (e.target.closest('[data-oisave]')) {
       const nm = $('#oi-name', l).value.trim();
       if (!nm) return toast('이름을 입력하세요');
-      if (
-        idx.items.get(nm) &&
-        !(await ask(
-          `소지품 DB 에 「${esc(nm)}」이(가) 이미 있어서 여기 적은 효과보다 DB 의 것이 먼저 쓰입니다. 그래도 이 이름으로 둘까요?`,
-          '그대로 두기'
-        ))
-      )
-        return;
       if (Array.isArray(P.pots)) {
         const T = tuneOf(P);
         if (T.itemName && T.itemName === P.item && P.item !== nm) T.itemName = nm;

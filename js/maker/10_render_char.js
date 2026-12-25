@@ -3021,7 +3021,7 @@ function pokeHTML(t, ti, p, pi) {
 function baseTab(t, ti, p, pi, P) {
   const ab = idx.abil.get(p.ability),
     it = itemRow(p),
-    own = ownItem(p) && !idx.items.get(p.item);
+    own = ownItemOn(p);
   const types = S.db.types.map(x => x[0]);
   const tot = p.base.reduce((a, b) => a + (+b || 0), 0);
   const id = p.id;
@@ -3084,7 +3084,7 @@ function baseTab(t, ti, p, pi, P) {
    <div class="lbl">소지품<button class="pickbtn" data-act="pickItem" data-i="${ti}" data-j="${pi}">${p.item ? `${itemIco(p.item)}<b>${esc(p.item)}</b>${ilockChip(p.item)}<span class="sp"></span><span class="faint small">${own ? '오리지널 · 시트에만' : it ? '소켓 ' + esc(it[5]) : 'DB에 없음'}</span>` : '<span class="ph0">소지품 검색…</span>'}</button></div>
   </div>
   ${ab ? `<div class="effbox"><b>${esc(p.ability)}</b> ${rich(ab[2])}<span class="fxrow">${fxAutoBtn(p, 'trait', p.ability, ti, pi)}</span></div>` : p.ability ? `<div class="effbox">DB에 없는 특성입니다. ${ME.gm ? `<button class="btn sm" data-act="newAbil" data-i="${ti}" data-j="${pi}">이 이름으로 오리지널 특성 만들기 (DB)</button>` : '「DB」 탭의 특성 DB 에서 만든다.'}<span class="fxrow">${fxAutoBtn(p, 'trait', p.ability, ti, pi)}</span></div>` : ''}
-  ${it ? `<div class="effbox">${itemIco(p.item)}<b>${esc(p.item)}</b> ${rich(it[4])} ${own ? `<span class="faint">· 오리지널 (이 포켓몬만 · DB 에 없음)${it[3] === 'O' ? ' · 소모품' : ''}</span> <button class="btn sm" data-act="ownItem" data-i="${ti}" data-j="${pi}">수정</button>` : it[6] && it[6] !== '-' ? `<span class="faint">· ${esc(it[6])}</span>` : ''}<span class="fxrow">${fxAutoBtn(p, 'item', p.item, ti, pi)}</span></div>` : p.item ? `<div class="effbox"><b>${esc(p.item)}</b> DB에 없는 소지품입니다. <button class="btn sm" data-act="ownItem" data-i="${ti}" data-j="${pi}">이 포켓몬만 쓰는 오리지널로 효과 적기</button><span class="fxrow">${fxAutoBtn(p, 'item', p.item, ti, pi)}</span></div>` : ''}
+  ${it ? `<div class="effbox">${itemIco(p.item)}<b>${esc(p.item)}</b> ${rich(it[4])} ${own ? `<span class="faint">· 오리지널 (이 포켓몬만)${it[3] === 'O' ? ' · 소모품' : ''}</span> <button class="btn sm" data-act="ownItem" data-i="${ti}" data-j="${pi}">수정</button>` : it[6] && it[6] !== '-' ? `<span class="faint">· ${esc(it[6])}</span>` : ''}<span class="fxrow">${fxAutoBtn(p, 'item', p.item, ti, pi)}</span></div>` : p.item ? `<div class="effbox"><b>${esc(p.item)}</b> DB에 없는 소지품입니다. <button class="btn sm" data-act="ownItem" data-i="${ti}" data-j="${pi}">이 포켓몬만 쓰는 오리지널로 효과 적기</button><span class="fxrow">${fxAutoBtn(p, 'item', p.item, ti, pi)}</span></div>` : ''}
   ${itemSlotsHtml(p, ti, pi)}
   ${formsHtml(t, ti, p, pi, P)}
  </div>

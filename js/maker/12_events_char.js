@@ -140,6 +140,7 @@ $('#v-char').addEventListener('compositionend', e => {
   }
 });
 $('#v-char').addEventListener('input', e => {
+  if (e.target.dataset.ownf) return ownFieldEdit(e.target);
   if (e.target.dataset.tuneitem) {
     const t = S.trainers[+e.target.dataset.i];
     const P = t && t.pokemon[+e.target.dataset.j];
@@ -272,6 +273,7 @@ $('#v-char').addEventListener('change', e => {
     save();
     return;
   }
+  if (el.dataset.ownf) return ownFieldEdit(el, true);
   if (el.dataset.tunest) {
     const t = S.trainers[+el.dataset.i];
     const P = t && t.pokemon[+el.dataset.j];
@@ -2227,6 +2229,7 @@ $('#v-char').addEventListener('click', async e => {
       openPicker('items', {
         onPick: n => {
           P.item = n;
+          if (P.itemOwn && P.itemOwn.name === n) delete P.itemOwn;
           rf();
         },
         onOrig: q =>
@@ -2260,7 +2263,7 @@ $('#v-char').addEventListener('click', async e => {
       openPicker('items', {
         onPick: n => {
           x.item = n;
-          if (x.itemOwn && x.itemOwn.name !== n) delete x.itemOwn;
+          delete x.itemOwn;
           rf();
         },
         onOrig: q =>
