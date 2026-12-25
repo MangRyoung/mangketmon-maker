@@ -173,6 +173,7 @@
     '특성무시',
     '실패무시',
     '해석차단',
+    '역할무효',
     '기술타입',
     '지속연장',
     '명중확장',
@@ -1340,6 +1341,14 @@
         for (let i = words.length - 1; i >= 0; i--) if (condTok(words[i], op)) words.splice(i, 1);
         return op;
       } /* 11-23 「특성무시 타입:불꽃」 · 「특성무시 타입:독 단일」 · 「특성무시 기술:X」 = 그 기술일 때만 (신성화의 성염 · 괴이・팔진풍벽) */
+      /* 12-25 망령 「새로 추가한 자동화들은 추천기나 조합 단추에 잘 넣어두고」: 「역할무효 블로커 [정면만]」 = 이 포켓몬이 필드에 있는 동안 맞은편(정면이면 같은 에리어만)의 그 이름 포텐셜을 끈다 — 글로 읽던 rolenull 을 구문으로도 */
+      case '역할무효': {
+        const front = has('정면만');
+        const role = words.join(' ').trim();
+        return role
+          ? { k: 'rolenull', role, ...(front ? { front: 1 } : {}) }
+          : { k: '?', raw: line, why: '역할무효 뒤에 끌 포텐셜 이름 (역할무효 블로커 정면만)' };
+      }
       case '해석차단': {
         const op = has('소지품') ? { k: 'sp', sp: 'nodex', item: 1 } : { k: 'sp', sp: 'nodex' }; /* 11-23 해석차단 소지품 = 소지품 해석만 막는다 */
         for (let i = words.length - 1; i >= 0; i--) if (condTok(words[i], op)) words.splice(i, 1);
@@ -2446,7 +2455,7 @@
           L.push('임명 ' + op.from + '→' + op.role + ' ' + op.turns + '턴');
           break;
         case 'rolenull':
-          L.push('역할무효 ' + op.role);
+          L.push('역할무효 ' + op.role + (op.front ? ' 정면만' : ''));
           break;
         case 'form':
           L.push('폼체인지' + tg(op.tgt) + (op.name ? ' ' + op.name : ''));

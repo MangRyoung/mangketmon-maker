@@ -267,9 +267,11 @@
       return true;
     }
     if ((m = w.match(/^HP([≤<≥>]=?)(\d+)\/(\d+)$/))) {
+      /* 12-25 (타라스크 『석극룡의 석갑』 「HP<1/1」 — 가득일 때는 『익스펜션 : 드래곤』이 이미 걸려 두 번 곱해지던 것): 「<」 · 「>」 는 그 값 자신을 빼고 본다 */
+      const strict = m[1].length === 1 && /[<>]/.test(m[1]) ? 1e-6 : 0;
       const fr = +m[2] / +m[3];
-      if (/[≤<]/.test(m[1])) op.hl = fr;
-      else op.hg = fr;
+      if (/[≤<]/.test(m[1])) op.hl = fr - strict;
+      else op.hg = fr + strict;
       op.hs = (op.hs || []).concat([m[1][0] + m[2] + '/' + m[3]]);
       return true;
     }

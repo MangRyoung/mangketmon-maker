@@ -412,7 +412,27 @@ window.OM_FX = (() => {
     const t = curTurn();
     const live = e => (!kind || e.sp === kind) && !itemOff(m, e) && !(e.until >= 0 && t > e.until);
     const L = ((m && m.fx && m.fx.sp) || []).filter(live);
-    return kind === 'nodex' ? L.filter(e => !hasCond(e) || whileOk({ c: e }, m)) : L;
+    return kind === 'nodex' ? L.filter(e => (!hasCond(e) || whileOk({ c: e }, m)) && !nodexNulled(m, e)) : L;
+  }
+  /* 12-25 (오피 『론디니움 야드』 「【지원】/상대의 「데이터 해석을 무효화」하는 포텐셜을 무효화한다」): 맞은편에 이 글을 가진 포켓몬이 살아 있으면
+    (【지원】이면 볼 안에 있을 때, 아니면 필드 위일 때) 포텐셜이 건 해석 차단은 없는 것으로 본다 — 소지품 · 특성의 해석 차단은 그대로 */
+  const NODEX_NULL_RE = /상대의\s*「\s*데이터\s*해석을\s*무효화\s*」\s*하는\s*포텐셜을\s*무효화/;
+  function nodexNulled(m, e) {
+    if (!m || !e || e.item) return false;
+    const mine = [...(m.pots || []), m.excl, ...(m.exclX || [])].some(p => p && p.name && String(e.name || '') === String(p.name));
+    if (!mine) return false;
+    const B0 = RUNB || (((window.OM_APP || {}).ST || {}).state || {}).battle || {};
+    const tm = teamOf(B0, m);
+    return Object.values(B0.mons || {}).some(
+      x =>
+        x &&
+        x.hp &&
+        x.hp.cur > 0 &&
+        teamOf(B0, x) !== tm &&
+        [...(x.pots || []), x.excl, ...(x.exclX || [])].some(
+          p => p && !p.ph && NODEX_NULL_RE.test(String(p.eff || '')) && !!x.entry === !/【\s*지원\s*】/.test(String(p.eff || ''))
+        )
+    );
   }
   /* 12-17 망령 (세레나 / 포로쿠루루 『헌팅 마크』 「「회피 : -1」 이하인 상대가 내보내는 기술의 「유턴」 효과를 무효화한다」): 구문 「유턴무효 [상대랭크:회피≤-1 …]」.
     기술을 쓴 쪽(atk)과 다른 편 필드 위 포켓몬 가운데 그 줄이 걸려 있고 조건(상대 = atk)이 맞는 것 — 웹툴 공격 창 「적용」이 유턴 교대 전에 본다 */
@@ -968,10 +988,12 @@ window.OM_FX = (() => {
       /* 11-26 09:45 망령 「반대로 ~가 발동하지 않는다. ~를 무효화한다. 이런 쪽도」: 「(필드 위에 있는 한) (적진|상대)의 『X』를 무효화 · 『X』가 발동하지 않는다」도 같은 장치(rolenull — 가진 포켓몬이 필드에 있는 동안 맞은편의 이름이 X 인 포텐셜을 끈다)로 */
       {
         const rn = t.match(
-          /(?:필드\s*위에\s*있는\s*한\s*)?(?:적진|상대(?:\s*포켓몬)?|대상|적)의\s*『\s*([^』]+?)\s*』\s*(?:(?:를|을)\s*무효화|(?:이|가|은|는)\s*발동하지\s*않)/
+          /(?:필드\s*위에\s*있는\s*한\s*)?(적진|상대(?:\s*포켓몬)?|대상|적|「\s*정면\s*」)의\s*『\s*([^』]+?)\s*』\s*(?:(?:를|을)\s*무효화|(?:이|가|은|는)\s*발동하지\s*않)/
         );
         const r0 = rn ? rm(name) : null;
-        if (rn && !(r0 && r0.ops && r0.ops.length)) return { name, src: 'rolenull', text: t, ops: [{ k: 'rolenull', role: rn[1].trim() }] };
+        /* 12-25 (오피 『방위병의 돌파』 「【동조 (상대)】/「정면」의 『블로커』를 무효화한다」): 「정면」의 = 맞은편 같은 에리어의 포켓몬만 (front) */
+        if (rn && !(r0 && r0.ops && r0.ops.length))
+          return { name, src: 'rolenull', text: t, ops: [{ k: 'rolenull', role: rn[2].trim(), ...(/정면/.test(rn[1]) ? { front: 1 } : {}) }] };
       }
       /* 11-15 망령 「(설거인의 흡냉) 아군에게서 빼앗는 거야」: 「「X」 상태일 때 턴 가장 마지막에 「타입 : Y」인 아군의 「HP」를 1/8 드레인 한다」 — 그 타입 아군(자신 제외)에게서 최대 HP 1/8 을 깎아 그만큼 자신이 회복 */
       /* 11-22 망령 「【보급】 횟수를 회복시키는 포텐셜 자동화」: 효과가 「(자신 · 아군 전체 · 아군 (포켓몬) 1체)의 【보급】 (포텐셜의 사용 횟수)을 회복한다」 한 줄뿐이면 구문 없이 보급회복 (리베라 고유 『인연으로 끌어내다』) — 「…때」가 붙은 줄은 battle_ui 계기가 맡는다 */
@@ -3315,10 +3337,15 @@ window.OM_FX = (() => {
           /* 11-23 257b: 이 포켓몬이 필드에 있는 동안 적진의 그 역할 무효 — rnull[역할] = 이 포텐셜 이름. 지금 필드 위 상대의 그 역할 효과는 바로 뗀다 */ self.rnull =
             Object.assign({}, self.rnull || {});
           self.rnull[op.role] = name;
+          /* 12-25 「정면」의 『X』 무효 (front): rnullF[역할] 을 같이 적는다 — 웹툴 roleNullBy 가 같은 에리어일 때만 무효로 본다 */
+          self.rnullF = Object.assign({}, self.rnullF || {});
+          if (op.front) self.rnullF[op.role] = 1;
+          else delete self.rnullF[op.role];
           const q2 = x => String(x || '').replace(/『|』|\s/g, '');
           const hit = [];
           for (const x of Object.values(b.mons || {})) {
             if (!x || !x.entry || !alive(x) || teamOf(b, x) === teamOf(b, self)) continue;
+            if (op.front && x.entry !== self.entry) continue;
             if (!(x.pots || []).some(q => q && !q.ph && q2(q.name) === q2(op.role))) continue;
             removeByName(x, op.role);
             x.rnOff = Object.assign({}, x.rnOff || {});
@@ -3326,7 +3353,7 @@ window.OM_FX = (() => {
             hit.push(x.name);
           }
           L.push(
-            `${self.name} 「${name}」 — 필드 위에 있는 한 적진의 『${op.role}』 무효` +
+            `${self.name} 「${name}」 — 필드 위에 있는 한 ${op.front ? '「정면」' : '적진'}의 『${op.role}』 무효` +
               (hit.length ? ` (${hit.join(' · ')})` : ' (지금 필드에 해당 없음)')
           );
           break;
@@ -5409,9 +5436,11 @@ window.OM_FX = (() => {
       return true;
     }
     if ((m = w.match(/^HP([≤<≥>]=?)(\d+)\/(\d+)$/))) {
+      /* 12-25 (타라스크 『석극룡의 석갑』 「HP<1/1」 — 가득일 때는 『익스펜션 : 드래곤』이 이미 걸려 두 번 곱해지던 것): 「<」 · 「>」 는 그 값 자신을 빼고 본다 */
+      const strict = m[1].length === 1 && /[<>]/.test(m[1]) ? 1e-6 : 0;
       const fr = +m[2] / +m[3];
-      if (/[≤<]/.test(m[1])) op.hl = fr;
-      else op.hg = fr;
+      if (/[≤<]/.test(m[1])) op.hl = fr - strict;
+      else op.hg = fr + strict;
       op.hs = (op.hs || []).concat([m[1][0] + m[2] + '/' + m[3]]);
       return true;
     }
@@ -7751,6 +7780,7 @@ window.OM_FX = (() => {
     '특성무시',
     '실패무시',
     '해석차단',
+    '역할무효',
     '기술타입',
     '지속연장',
     '명중확장',
@@ -8918,6 +8948,14 @@ window.OM_FX = (() => {
         for (let i = words.length - 1; i >= 0; i--) if (condTok(words[i], op)) words.splice(i, 1);
         return op;
       } /* 11-23 「특성무시 타입:불꽃」 · 「특성무시 타입:독 단일」 · 「특성무시 기술:X」 = 그 기술일 때만 (신성화의 성염 · 괴이・팔진풍벽) */
+      /* 12-25 망령 「새로 추가한 자동화들은 추천기나 조합 단추에 잘 넣어두고」: 「역할무효 블로커 [정면만]」 = 이 포켓몬이 필드에 있는 동안 맞은편(정면이면 같은 에리어만)의 그 이름 포텐셜을 끈다 — 글로 읽던 rolenull 을 구문으로도 */
+      case '역할무효': {
+        const front = has('정면만');
+        const role = words.join(' ').trim();
+        return role
+          ? { k: 'rolenull', role, ...(front ? { front: 1 } : {}) }
+          : { k: '?', raw: line, why: '역할무효 뒤에 끌 포텐셜 이름 (역할무효 블로커 정면만)' };
+      }
       case '해석차단': {
         const op = has('소지품') ? { k: 'sp', sp: 'nodex', item: 1 } : { k: 'sp', sp: 'nodex' }; /* 11-23 해석차단 소지품 = 소지품 해석만 막는다 */
         for (let i = words.length - 1; i >= 0; i--) if (condTok(words[i], op)) words.splice(i, 1);
@@ -10024,7 +10062,7 @@ window.OM_FX = (() => {
           L.push('임명 ' + op.from + '→' + op.role + ' ' + op.turns + '턴');
           break;
         case 'rolenull':
-          L.push('역할무효 ' + op.role);
+          L.push('역할무효 ' + op.role + (op.front ? ' 정면만' : ''));
           break;
         case 'form':
           L.push('폼체인지' + tg(op.tgt) + (op.name ? ' ' + op.name : ''));

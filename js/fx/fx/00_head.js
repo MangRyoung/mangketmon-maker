@@ -411,7 +411,27 @@ window.OM_FX = (() => {
     const t = curTurn();
     const live = e => (!kind || e.sp === kind) && !itemOff(m, e) && !(e.until >= 0 && t > e.until);
     const L = ((m && m.fx && m.fx.sp) || []).filter(live);
-    return kind === 'nodex' ? L.filter(e => !hasCond(e) || whileOk({ c: e }, m)) : L;
+    return kind === 'nodex' ? L.filter(e => (!hasCond(e) || whileOk({ c: e }, m)) && !nodexNulled(m, e)) : L;
+  }
+  /* 12-25 (오피 『론디니움 야드』 「【지원】/상대의 「데이터 해석을 무효화」하는 포텐셜을 무효화한다」): 맞은편에 이 글을 가진 포켓몬이 살아 있으면
+    (【지원】이면 볼 안에 있을 때, 아니면 필드 위일 때) 포텐셜이 건 해석 차단은 없는 것으로 본다 — 소지품 · 특성의 해석 차단은 그대로 */
+  const NODEX_NULL_RE = /상대의\s*「\s*데이터\s*해석을\s*무효화\s*」\s*하는\s*포텐셜을\s*무효화/;
+  function nodexNulled(m, e) {
+    if (!m || !e || e.item) return false;
+    const mine = [...(m.pots || []), m.excl, ...(m.exclX || [])].some(p => p && p.name && String(e.name || '') === String(p.name));
+    if (!mine) return false;
+    const B0 = RUNB || (((window.OM_APP || {}).ST || {}).state || {}).battle || {};
+    const tm = teamOf(B0, m);
+    return Object.values(B0.mons || {}).some(
+      x =>
+        x &&
+        x.hp &&
+        x.hp.cur > 0 &&
+        teamOf(B0, x) !== tm &&
+        [...(x.pots || []), x.excl, ...(x.exclX || [])].some(
+          p => p && !p.ph && NODEX_NULL_RE.test(String(p.eff || '')) && !!x.entry === !/【\s*지원\s*】/.test(String(p.eff || ''))
+        )
+    );
   }
   /* 12-17 망령 (세레나 / 포로쿠루루 『헌팅 마크』 「「회피 : -1」 이하인 상대가 내보내는 기술의 「유턴」 효과를 무효화한다」): 구문 「유턴무효 [상대랭크:회피≤-1 …]」.
     기술을 쓴 쪽(atk)과 다른 편 필드 위 포켓몬 가운데 그 줄이 걸려 있고 조건(상대 = atk)이 맞는 것 — 웹툴 공격 창 「적용」이 유턴 교대 전에 본다 */

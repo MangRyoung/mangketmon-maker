@@ -1896,10 +1896,15 @@
           /* 11-23 257b: 이 포켓몬이 필드에 있는 동안 적진의 그 역할 무효 — rnull[역할] = 이 포텐셜 이름. 지금 필드 위 상대의 그 역할 효과는 바로 뗀다 */ self.rnull =
             Object.assign({}, self.rnull || {});
           self.rnull[op.role] = name;
+          /* 12-25 「정면」의 『X』 무효 (front): rnullF[역할] 을 같이 적는다 — 웹툴 roleNullBy 가 같은 에리어일 때만 무효로 본다 */
+          self.rnullF = Object.assign({}, self.rnullF || {});
+          if (op.front) self.rnullF[op.role] = 1;
+          else delete self.rnullF[op.role];
           const q2 = x => String(x || '').replace(/『|』|\s/g, '');
           const hit = [];
           for (const x of Object.values(b.mons || {})) {
             if (!x || !x.entry || !alive(x) || teamOf(b, x) === teamOf(b, self)) continue;
+            if (op.front && x.entry !== self.entry) continue;
             if (!(x.pots || []).some(q => q && !q.ph && q2(q.name) === q2(op.role))) continue;
             removeByName(x, op.role);
             x.rnOff = Object.assign({}, x.rnOff || {});
@@ -1907,7 +1912,7 @@
             hit.push(x.name);
           }
           L.push(
-            `${self.name} 「${name}」 — 필드 위에 있는 한 적진의 『${op.role}』 무효` +
+            `${self.name} 「${name}」 — 필드 위에 있는 한 ${op.front ? '「정면」' : '적진'}의 『${op.role}』 무효` +
               (hit.length ? ` (${hit.join(' · ')})` : ' (지금 필드에 해당 없음)')
           );
           break;
