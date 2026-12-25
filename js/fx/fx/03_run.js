@@ -965,6 +965,7 @@
               'ndx',
               'dg',
               'dsg0',
+              'xpt',
               'ast',
               'mty',
               'pos',

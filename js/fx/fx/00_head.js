@@ -438,6 +438,7 @@ window.OM_FX = (() => {
       'edx',
       'dg',
       'dsg0',
+      'xpt',
       'ast',
       'il',
       'iw',

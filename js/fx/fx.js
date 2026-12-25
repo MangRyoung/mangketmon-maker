@@ -439,6 +439,7 @@ window.OM_FX = (() => {
       'edx',
       'dg',
       'dsg0',
+      'xpt',
       'ast',
       'il',
       'iw',
@@ -2383,6 +2384,7 @@ window.OM_FX = (() => {
               'ndx',
               'dg',
               'dsg0',
+              'xpt',
               'ast',
               'mty',
               'pos',
@@ -5380,6 +5382,11 @@ window.OM_FX = (() => {
       op.dsg0 = 1;
       return true;
     }
+    /* 12-25 망령 「전용을 부른 그 베기부터 · 해당 턴만」 (유키야스 『해파참』): 전용턴 = 자신의 전용이 이번 턴에 발동했거나, 아직 안 써서 이번 기술이 부를 수 있을 때 (exclTurn) */
+    if (w === '전용턴') {
+      op.xpt = 1;
+      return true;
+    }
     /* 12-05 망령 「아탈란테는 왜 손으로」 (『마저궁의 저돌』 「「정면」에 내보내는 기술 · 「대각」에 내보내는 기술」): 정면대상 = 맞는 쪽이 같은 에리어(마주 보는 자리) · 대각대상 = 다른 에리어 (웹툴 q.front) */
     if (w === '정면대상' || w === '대각대상') {
       op.pos = w === '정면대상' ? 'front' : 'diag';
@@ -5874,6 +5881,7 @@ window.OM_FX = (() => {
     if (op.ndx) s += ' 미해석';
     if (op.dg) s += ' 변장중';
     if (op.dsg0) s += ' 탈미발동';
+    if (op.xpt) s += ' 전용턴';
     if (op.pos) s += op.pos === 'front' ? ' 정면대상' : ' 대각대상';
     if (op.mty && op.mty.length) s += ' 자신타입:' + op.mty.map(t => TYPE_KO[t] || t).join(',');
     if (op.ast) s += ' 아군상태:' + stKo(op.ast);
@@ -5943,6 +5951,7 @@ window.OM_FX = (() => {
     'ndx',
     'dg',
     'dsg0',
+    'xpt',
     'ast',
     'mty',
     'pos',
@@ -6230,6 +6239,13 @@ window.OM_FX = (() => {
     return false;
   }
   /* 새 조건 토큰 판정 — own = 효과를 가진 쪽, oth = 그 상대, q = 공격 문맥 (없으면 기술 조건은 통과 못 함) */
+  /* 조건 낱말 「전용턴」: 웹툴 발동 장부 potTurn._share(이번 턴 · x = 전용) 에 있거나, 【보급】 전용을 이번 등장에 아직 안 썼을 때 */
+  function exclTurn(m) {
+    const pt = (m && m.potTurn) || {};
+    const S0 = pt._share;
+    if (S0 && +S0.t === curTurnB() && (S0.u || []).some(x => x && x.x)) return true;
+    return [m && m.excl, ...((m && m.exclX) || [])].some(p => p && p.name && headTag(p.eff, '보급') && !(pt._sup || {})[p.name]);
+  }
   function xOk(e, own, oth, q) {
     if (!e) return true;
     const sideOf = m => m && m.side;
@@ -6327,6 +6343,7 @@ window.OM_FX = (() => {
     if (e.ndx && analyzedBy(own)) return false;
     if (e.dg && !(own && own.disg)) return false;
     if (e.dsg0 && !(own && !own.dsgUsed)) return false;
+    if (e.xpt && !exclTurn(own)) return false;
     if (e.mty && e.mty.length && !(own && typesOf(own).some(t => e.mty.includes(t)))) return false;
     if (e.ast && !allyHasState(own, e.ast)) return false;
     if (e.oni && !(oth && !itemNames(oth).length)) return false;
