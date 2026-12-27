@@ -22,10 +22,11 @@
 .ofpickrow b{font-size:13px}
 .ofhead{grid-column:1/-1;display:flex;gap:7px;align-items:baseline;font-weight:700;font-size:14px;padding:4px 0 2px;border-bottom:1px solid var(--of-line)}
 .ofempty{grid-column:1/-1;padding:18px 8px;text-align:center;font-size:13px;opacity:.8}
-.oftools{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px;align-items:stretch}
+.oftools{display:grid;grid-template-columns:1fr 1fr;gap:4px;align-items:stretch}
 .oftools .ofbtn{padding:0 9px;font-size:11px;min-height:26px}
-.ofgrip{display:flex;align-items:center;justify-content:center;border-radius:6px;background:var(--of-soft);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;font-size:15px;line-height:1}
-[data-ofi]{position:relative}
+[data-ofi]{position:relative;touch-action:pan-y;-webkit-touch-callout:none}
+[data-ofi]:not([data-ofpicked]),[data-ofi]:not([data-ofpicked]) [data-ofpic]{cursor:grab}
+[data-ofi].oflifted,[data-ofi].oflifted *{touch-action:none}
 [data-ofi] img{-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
 [data-ofi].oflifted{opacity:.35}
 [data-ofi].ofghost{position:fixed;z-index:99999;pointer-events:none;margin:0;opacity:.9;transform:scale(.6);box-shadow:0 10px 28px rgba(0,0,0,.5);cursor:grabbing}

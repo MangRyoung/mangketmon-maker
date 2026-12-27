@@ -10,6 +10,7 @@ window.OM_STANDS = (() => {
   const ALL = '*';
   const NO_OUTFIT = '복장 없음';
   const DRAG_START = 6;
+  const HOLD_MS = 220;
   const SCROLL_EDGE = 56;
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`);
   const squeeze = v => String(v || '').replace(/\s+/g, '');
@@ -315,7 +316,7 @@ window.OM_STANDS = (() => {
     if (viewOf(key).editing || state.stands.length < 2) return '';
     const step = (kind, sign, mark, word) =>
       `<button type="button" class="ofbtn" data-of="${kind}" data-i="${index}" ${neighbor(state.stands, index, sign) < 0 ? 'disabled' : ''} title="${word}" aria-label="${word}">${mark}</button>`;
-    return `<div class="oftools">${step('prev', -1, '◀', '한 칸 앞으로')}<span class="ofgrip" data-of="grip" title="끌어서 옮기기">⠿</span>${step('next', 1, '▶', '한 칸 뒤로')}</div>`;
+    return `<div class="oftools">${step('prev', -1, '◀', '한 칸 앞으로')}${step('next', 1, '▶', '한 칸 뒤로')}</div>`;
   }
 
   /* 단추마다 하는 일. ctx = {v, state, tab, name, index, root, host} → 바뀐 {stands, active} 를 돌려주면 저장하고, 안 돌려주면 다시 그리기만 */
@@ -432,18 +433,25 @@ window.OM_STANDS = (() => {
     root.addEventListener('dragstart', e => {
       if (e.target.closest && e.target.closest('[data-ofi]')) e.preventDefault();
     });
+    root.addEventListener('touchmove', holdStill, { passive: false });
+    root.addEventListener('contextmenu', holdStill);
     root.addEventListener('pointerdown', e => dragStart(root, e, (from, spot) => commit(dropOn(host.get(), from, spot))));
   }
   const dropOn = (state, from, spot) => (spot.outfit != null ? assign(state, [from], spot.outfit) : dropAt(state, from, spot.index, spot.after));
 
-  /* ----- 끌기: 마우스는 그림을 잡아도 되고, 손가락은 ⠿ 손잡이만 (화면 넘기기와 안 겹치게) ----- */
+  /* ----- 끌기: 카드를 그대로 잡아당긴다 (12-27 망령 「손잡이 말고 그냥 자연스럽게 당기게」) -----
+     마우스는 바로. 손가락은 옆으로 당기거나 잠깐 누르고 있으면 들리고, 위아래로 쓸면 그냥 화면이 넘어간다(css 의 touch-action: pan-y) */
+  let lifted = false;
+  /* 들고 있는 동안에는 화면이 같이 넘어가거나 길게 누르기 메뉴가 뜨지 않게 */
+  const holdStill = e => {
+    if (lifted) e.preventDefault();
+  };
   function grabbed(e) {
     const card = e.target.closest('[data-ofi]');
-    if (!card || e.button || card.dataset.ofpicked != null) return null;
-    if (e.target.closest('[data-of="grip"]')) return card;
-    const pic = e.pointerType === 'mouse' && e.target.closest('[data-ofpic]');
+    if (!card || lifted || !e.isPrimary || e.button || card.dataset.ofpicked != null) return null;
+    const pic = e.target.closest('[data-ofpic]');
     const control = e.target.closest('button,input,select,label,a');
-    return pic && (!control || control.contains(pic)) ? card : null;
+    return !control || (pic && control.contains(pic)) ? card : null;
   }
   function spotAt(root, card, x, y) {
     const under = document.elementFromPoint(x, y);
@@ -489,6 +497,8 @@ window.OM_STANDS = (() => {
       if (spot) spot.el.classList.add(spot.outfit != null ? 'ofover' : spot.after ? 'ofafter' : 'ofbefore');
     };
     const lift = () => {
+      clearTimeout(hold);
+      lifted = true;
       ghost = card.cloneNode(true);
       ghost.classList.add('ofghost');
       ghost.style.width = box.width + 'px';
@@ -506,27 +516,33 @@ window.OM_STANDS = (() => {
       mark(spotAt(root, card, last.clientX, last.clientY));
       requestAnimationFrame(tick);
     };
+    const hold = e.pointerType === 'mouse' ? 0 : setTimeout(lift, HOLD_MS);
     const move = ev => {
       if (ev.pointerId !== e.pointerId) return;
       last = ev;
-      if (!ghost && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) > DRAG_START) lift();
-      if (ghost) ev.preventDefault();
+      const dx = Math.abs(ev.clientX - e.clientX);
+      const dy = Math.abs(ev.clientY - e.clientY);
+      if (ghost || Math.hypot(dx, dy) <= DRAG_START) return;
+      if (ev.pointerType === 'mouse' || dx > dy) lift();
+      else end(ev);
     };
     const end = ev => {
       if (ev.pointerId !== e.pointerId) return;
       removeEventListener('pointermove', move);
       removeEventListener('pointerup', end);
       removeEventListener('pointercancel', end);
+      clearTimeout(hold);
       if (!ghost) return;
       const hit = ev.type === 'pointerup' ? spotAt(root, card, ev.clientX, ev.clientY) : null;
       mark(null);
       ghost.remove();
       ghost = null;
+      lifted = false;
       card.classList.remove('oflifted');
       swallowClick();
       if (hit) drop(from, hit);
     };
-    addEventListener('pointermove', move, { passive: false });
+    addEventListener('pointermove', move);
     addEventListener('pointerup', end);
     addEventListener('pointercancel', end);
   }
