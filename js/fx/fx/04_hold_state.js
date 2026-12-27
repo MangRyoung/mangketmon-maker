@@ -1016,6 +1016,11 @@
   function skipsIndirect(op) {
     return !!(op.cost || op.asMove);
   }
+  /* 12-27 망령(결정 카드 「배리어에 막히게」): 비례 대미지 기술 · 일격필살도 레이드 배리어에서 멈춘다 — 웹툴이 기술을 적용할 때만
+    ctx.floor = { of(m) → 배리어 HP, hit(m, 배리어, lines) → 깨짐 처리 } 를 준다(engine/field.js 와 같은 꼴). 체력 소비는 막지 않는다 */
+  function raidBarrier(op, m, ctx) {
+    return ctx && ctx.floor && !op.cost ? +ctx.floor.of(m) || 0 : 0;
+  }
   function noindName(m, kind) {
     for (const e of (m.fx && m.fx.noind) || []) {
       if (itemOff(m, e)) continue;

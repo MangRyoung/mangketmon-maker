@@ -1230,13 +1230,15 @@
             }
             const hv = skipsIndirect(op) && !op.keepHalf ? null : indHalf(m, v);
             if (hv) v = hv.v;
-            const floor = op.nofaint || (!skipsIndirect(op) && noind(m, 'noko')) ? 1 : 0;
+            const barrier = raidBarrier(op, m, ctx);
+            const floor = Math.max(op.nofaint || (!skipsIndirect(op) && noind(m, 'noko')) ? 1 : 0, barrier);
             const d = Math.max(0, Math.min(v, m.hp.cur - floor));
             m.hp.latest = m.hp.cur;
             m.hp.cur -= d;
             L.push(
-              `${m.name} 「${name}」 대미지 −${d}${hv ? ` (「${hv.name}」 반감)` : ''} (HP ${m.hp.cur}/${m.hp.max})${m.hp.cur <= 0 ? ' 빈사!' : ''}`
+              `${m.name} 「${name}」 대미지 −${d}${hv ? ` (「${hv.name}」 반감)` : ''}${barrier && d < v ? ` (배리어 ${barrier} 에서 멈춤)` : ''} (HP ${m.hp.cur}/${m.hp.max})${m.hp.cur <= 0 ? ' 빈사!' : ''}`
             );
+            if (barrier && m.hp.cur <= barrier) ctx.floor.hit(m, barrier, L);
             if (m.hp.cur <= 0) m.entry = '';
             if (op.drain && d > 0 && self && self.id !== m.id && self.hp && self.hp.cur > 0) {
               if (String(m.ability || '').replace(/\s/g, '') === '해감액') {
