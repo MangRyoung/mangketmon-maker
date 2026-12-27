@@ -2684,7 +2684,7 @@ window.OM_FX = (() => {
             }
             const hv = skipsIndirect(op) && !op.keepHalf ? null : indHalf(m, v);
             if (hv) v = hv.v;
-            const barrier = raidBarrier(op, m, ctx);
+            const barrier = raidBarrier(op, m);
             const floor = Math.max(op.nofaint || (!skipsIndirect(op) && noind(m, 'noko')) ? 1 : 0, barrier);
             const d = Math.max(0, Math.min(v, m.hp.cur - floor));
             m.hp.latest = m.hp.cur;
@@ -2692,7 +2692,7 @@ window.OM_FX = (() => {
             L.push(
               `${m.name} 「${name}」 대미지 −${d}${hv ? ` (「${hv.name}」 반감)` : ''}${barrier && d < v ? ` (배리어 ${barrier} 에서 멈춤)` : ''} (HP ${m.hp.cur}/${m.hp.max})${m.hp.cur <= 0 ? ' 빈사!' : ''}`
             );
-            if (barrier && m.hp.cur <= barrier) ctx.floor.hit(m, barrier, L);
+            if (barrier && m.hp.cur <= barrier) BARRIER.hit(m, barrier, L);
             if (m.hp.cur <= 0) m.entry = '';
             if (op.drain && d > 0 && self && self.id !== m.id && self.hp && self.hp.cur > 0) {
               if (String(m.ability || '').replace(/\s/g, '') === '해감액') {
@@ -5062,10 +5062,14 @@ window.OM_FX = (() => {
   function skipsIndirect(op) {
     return !!(op.cost || op.asMove);
   }
-  /* 12-27 망령(결정 카드 「배리어에 막히게」): 비례 대미지 기술 · 일격필살도 레이드 배리어에서 멈춘다 — 웹툴이 기술을 적용할 때만
-    ctx.floor = { of(m) → 배리어 HP, hit(m, 배리어, lines) → 깨짐 처리 } 를 준다(engine/field.js 와 같은 꼴). 체력 소비는 막지 않는다 */
-  function raidBarrier(op, m, ctx) {
-    return ctx && ctx.floor && !op.cost ? +ctx.floor.of(m) || 0 : 0;
+  /* 12-27 망령(결정 카드 「배리어에 막히게」 · 「응 막히게」): 비례 대미지 기술 · 일격필살 · 포텐셜 구문의 대미지도 레이드 배리어에서 멈춘다.
+    웹툴이 시작할 때 useBarrier 로 { of(m) → 배리어 HP, hit(m, 배리어, lines) → 깨짐 처리 } 를 맡긴다(engine/field.js 와 같은 꼴). 체력 소비는 막지 않는다 */
+  let BARRIER = null;
+  function useBarrier(barrier) {
+    BARRIER = barrier || null;
+  }
+  function raidBarrier(op, m) {
+    return BARRIER && !op.cost ? +BARRIER.of(m) || 0 : 0;
   }
   function noindName(m, kind) {
     for (const e of (m.fx && m.fx.noind) || []) {
@@ -10232,6 +10236,7 @@ window.OM_FX = (() => {
     prioPcNote,
     noindUse,
     indHalf,
+    useBarrier,
     healCut,
     noindHit,
     condTok,

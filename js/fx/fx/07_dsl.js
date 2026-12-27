@@ -2565,6 +2565,7 @@
     prioPcNote,
     noindUse,
     indHalf,
+    useBarrier,
     healCut,
     noindHit,
     condTok,
