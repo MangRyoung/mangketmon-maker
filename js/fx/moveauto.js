@@ -211,6 +211,14 @@ window.OM_MOVEAUTO = (() => {
     return v > 0 ? 'self' : 'target';
   }
 
+  /* 12-27 망령 「안 걸리게 바꿀까요? 응」: 효과 글에 「이 피해는 기술 대미지로 취급한다」가 있는 기술(나이트헤드 · 분노의앞니 …)은
+    대상에게 주는 비례 대미지에 asMove 를 붙인다 — fx 의 dmg 가 비례무시 · 비례 반감을 보지 않는다 */
+  function markMoveDamage(mv, groups) {
+    if (!/기술 대미지로 취급/.test(String(mv.eff || ''))) return groups;
+    const mark = o => (o.k === 'dmg' && o.tgt !== 'self' ? Object.assign({}, o, { asMove: 1 }) : o);
+    return groups.map(g => Object.assign({}, g, { ops: g.ops.map(mark) }));
+  }
+
   function parse(mv, opt) {
     mv = mv || {};
     opt = opt || {};
@@ -257,7 +265,7 @@ window.OM_MOVEAUTO = (() => {
         'stance'
       ])
         if (TX[k]) FX0[k] = TX[k]; /* 11-09 감우 55: 구문이 있어도 효과 글의 실패 조건 · 상성 플래그는 그대로 */
-      return Object.assign({ groups, recoil: null, drain: null, notes: [], src: R.own ? 'own' : 'rm' }, FX0);
+      return Object.assign({ groups: markMoveDamage(mv, groups), recoil: null, drain: null, notes: [], src: R.own ? 'own' : 'rm' }, FX0);
     } /* 11-05: 필드 전체 · 자신 대상 변화기(초읽기 …)는 맞힐 상대가 없어도 쓰면 건다 */
     /* 예고 공격(「지연」 기술: 미래예지 계열): 쓸 때는 대미지 없이 대상에게 예고 상태만 걸고, 다음 턴 종료 때 터진다 */
     {
@@ -703,7 +711,7 @@ window.OM_MOVEAUTO = (() => {
       if (i >= 0) notes.splice(i, 1);
     }
     return {
-      groups,
+      groups: markMoveDamage(mv, groups),
       recoil,
       drain,
       critSure,

@@ -1012,6 +1012,10 @@
     if (!e || e.kind !== 'half') return null;
     return { v: Math.max(1, Math.floor(+v / 2)), name: e.name || '비례 반감' };
   }
+  /* 비례무시 · 비례 반감 · 비례 빈사 막기를 보지 않는 대미지 — 체력 소비(cost · 11-23)와 「기술 대미지로 취급」하는 기술(asMove · 12-27) */
+  function skipsIndirect(op) {
+    return !!(op.cost || op.asMove);
+  }
   function noindName(m, kind) {
     for (const e of (m.fx && m.fx.noind) || []) {
       if (itemOff(m, e)) continue;

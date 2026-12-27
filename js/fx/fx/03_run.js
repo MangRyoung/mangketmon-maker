@@ -1222,15 +1222,15 @@
               v = Math.max(1, frac(+ctx.taken, op.value));
             } else v = frac(m.hp.max, op.value);
             /* 11-23 11:20 망령 「매직가드로 무효화할 수 없는 것: 자신의 「배북」「저주」「대타출동」 등의 체력 소비(비대미지)」: 소비(op.cost)는 비례 대미지 무시를 보지 않는다 */ if (
-              !op.cost &&
+              !skipsIndirect(op) &&
               noind(m, '')
             ) {
               L.push(`${m.name} 비례 대미지를 받지 않는다 (${noindName(m, '')})`);
               continue;
             }
-            const hv = op.cost ? null : indHalf(m, v);
+            const hv = skipsIndirect(op) ? null : indHalf(m, v);
             if (hv) v = hv.v;
-            const floor = op.nofaint || (!op.cost && noind(m, 'noko')) ? 1 : 0;
+            const floor = op.nofaint || (!skipsIndirect(op) && noind(m, 'noko')) ? 1 : 0;
             const d = Math.max(0, Math.min(v, m.hp.cur - floor));
             m.hp.latest = m.hp.cur;
             m.hp.cur -= d;

@@ -2676,15 +2676,15 @@ window.OM_FX = (() => {
               v = Math.max(1, frac(+ctx.taken, op.value));
             } else v = frac(m.hp.max, op.value);
             /* 11-23 11:20 망령 「매직가드로 무효화할 수 없는 것: 자신의 「배북」「저주」「대타출동」 등의 체력 소비(비대미지)」: 소비(op.cost)는 비례 대미지 무시를 보지 않는다 */ if (
-              !op.cost &&
+              !skipsIndirect(op) &&
               noind(m, '')
             ) {
               L.push(`${m.name} 비례 대미지를 받지 않는다 (${noindName(m, '')})`);
               continue;
             }
-            const hv = op.cost ? null : indHalf(m, v);
+            const hv = skipsIndirect(op) ? null : indHalf(m, v);
             if (hv) v = hv.v;
-            const floor = op.nofaint || (!op.cost && noind(m, 'noko')) ? 1 : 0;
+            const floor = op.nofaint || (!skipsIndirect(op) && noind(m, 'noko')) ? 1 : 0;
             const d = Math.max(0, Math.min(v, m.hp.cur - floor));
             m.hp.latest = m.hp.cur;
             m.hp.cur -= d;
@@ -5055,6 +5055,10 @@ window.OM_FX = (() => {
     const e = noindHit(m, 'half');
     if (!e || e.kind !== 'half') return null;
     return { v: Math.max(1, Math.floor(+v / 2)), name: e.name || '비례 반감' };
+  }
+  /* 비례무시 · 비례 반감 · 비례 빈사 막기를 보지 않는 대미지 — 체력 소비(cost · 11-23)와 「기술 대미지로 취급」하는 기술(asMove · 12-27) */
+  function skipsIndirect(op) {
+    return !!(op.cost || op.asMove);
   }
   function noindName(m, kind) {
     for (const e of (m.fx && m.fx.noind) || []) {
