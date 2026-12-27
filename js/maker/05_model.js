@@ -201,7 +201,8 @@ const standsFix = a =>
     .map(x =>
       Object.assign(
         { label: String(x.label || '기본').slice(0, 40), src: String(x.src), point: +x.point || 0 },
-        x.kind === 'stand' || x.kind === 'portrait' ? { kind: x.kind } : {}
+        x.kind === 'stand' || x.kind === 'portrait' ? { kind: x.kind } : {},
+        window.OM_STANDS.extra(x)
       )
     );
 /* 필드 전개 (오레마스 배틀 뒤에 까는 무대) — 트레이너·포켓몬 각자의 능력. [{type:0 필드|1 스타디움|2 이계, name, loc, img, eff, count(-1 무한), color(타입 영문)}] */

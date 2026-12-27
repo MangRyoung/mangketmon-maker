@@ -1,0 +1,41 @@
+/* 스탠딩 순서 · 복장 화면 (js/stands.js) — 제작기 · 세션 노트 · 웹툴이 같이 쓴다. 색은 그 화면의 글자색에서 따오고 강조색만 도구의 것을 쓴다 */
+.ofbar,.offbar,.ofempty,.ofhead,.oftools{--of-ac:var(--yel2,var(--accent,#c9a45a));--of-line:color-mix(in srgb,currentColor 28%,transparent);--of-soft:color-mix(in srgb,currentColor 8%,transparent)}
+.ofbar{display:flex;flex-direction:column;gap:8px;margin:10px 0}
+.ofrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.offbar{margin:0 0 8px}
+.ofgap{flex:1}
+.ofchip,.ofbtn{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:28px;padding:2px 11px;border:1px solid var(--of-line);border-radius:7px;font-size:13px;line-height:1.3;color:inherit;cursor:pointer;touch-action:manipulation}
+.ofchip{border-radius:999px}
+.ofchip small,.ofline small,.ofhead small{font-size:11.5px;opacity:.7;font-weight:400}
+.ofchip:hover,.ofbtn:hover:not([disabled]){background:var(--of-soft)}
+.ofchip:focus-visible,.ofbtn:focus-visible{outline:2px solid var(--of-ac);outline-offset:1px}
+.ofchip.on,.ofbtn.on{border-color:var(--of-ac);box-shadow:0 0 0 1px var(--of-ac) inset;font-weight:700}
+.ofbtn.pri{border-color:var(--of-ac)}
+.ofbtn[disabled]{opacity:.3;cursor:default}
+.ofchip.ofover{background:var(--of-ac);color:#111}
+.ofpanel{display:flex;flex-direction:column;gap:10px;padding:10px;border:1px solid var(--of-line);border-radius:9px;background:var(--of-soft)}
+.oflines{display:flex;flex-direction:column;gap:5px}
+.ofline{display:flex;gap:5px;align-items:center;min-width:0}
+.ofline input,.ofpanel [data-ofnew]{flex:1 1 120px;min-width:0;max-width:260px;min-height:28px}
+.ofline small{flex:none;min-width:34px;text-align:right}
+.ofline .ofbtn{padding:2px 8px;flex:none}
+.ofpickrow b{font-size:13px}
+.ofhead{grid-column:1/-1;display:flex;gap:7px;align-items:baseline;font-weight:700;font-size:14px;padding:4px 0 2px;border-bottom:1px solid var(--of-line)}
+.ofempty{grid-column:1/-1;padding:18px 8px;text-align:center;font-size:13px;opacity:.8}
+.oftools{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px;align-items:stretch}
+.oftools .ofbtn{padding:0 9px;font-size:11px;min-height:26px}
+.ofgrip{display:flex;align-items:center;justify-content:center;border-radius:6px;background:var(--of-soft);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;font-size:15px;line-height:1}
+[data-ofi]{position:relative}
+[data-ofi] img{-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
+[data-ofi].oflifted{opacity:.35}
+[data-ofi].ofghost{position:fixed;z-index:99999;pointer-events:none;margin:0;opacity:.9;transform:scale(.6);box-shadow:0 10px 28px rgba(0,0,0,.5);cursor:grabbing}
+[data-ofi].ofbefore::before,[data-ofi].ofafter::before{content:"";position:absolute;top:0;bottom:0;width:4px;border-radius:2px;background:var(--yel2,var(--accent,#c9a45a));z-index:3}
+[data-ofi].ofbefore::before{left:-7px}
+[data-ofi].ofafter::before{right:-7px}
+[data-ofpicked] [data-ofpic]{cursor:pointer}
+#mk [data-ofpicked] .stzm,[data-ofpicked] .stxk{display:none}
+[data-ofpicked]::after{content:"";position:absolute;top:10px;right:10px;width:24px;height:24px;box-sizing:border-box;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.55);color:#111;font-size:14px;font-weight:700;line-height:20px;text-align:center;pointer-events:none;z-index:2}
+[data-ofpicked="1"]::after{content:"✓";background:var(--yel2,var(--accent,#c9a45a));border-color:var(--yel2,var(--accent,#c9a45a))}
+[data-ofname][hidden]{display:none!important}
+@media (pointer:coarse){.ofchip,.ofbtn{min-height:36px}.oftools .ofbtn{min-height:36px;padding:0 12px}.ofline input,.ofpanel [data-ofnew]{min-height:36px}}
+@media (max-width:480px){.ofgap{flex:0 0 0}.ofline .ofbtn{padding:2px 7px}}

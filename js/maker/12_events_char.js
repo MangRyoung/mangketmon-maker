@@ -771,28 +771,16 @@ function npChange(el) {
     .catch(er => toast('올리지 못했습니다: ' + er.message));
   return true;
 }
-/* 스탠딩 편집 (트레이너·포켓몬 공통): 카드에서 라벨·보정·모양을 바로 고치고, 그림 여러 장·폴더째 끌어 놓아 한 번에 올린다 (파일 이름 = 라벨, 같은 라벨은 그림만 교체) */
-function standsHtml(o, key, full) {
-  const st = o.stands || [],
-    a = +o.standActive || 0;
+/* 시트에서 미리 보는 스탠딩: 지금 복장의 것만, 기본 그림을 꼭 넣어 limit 장 */
+function standPreview(st, active, limit) {
+  const on = Math.min(active, st.length - 1);
+  const mates = st.map((s, k) => k).filter(k => window.OM_STANDS.outfitOf(st[k]) === window.OM_STANDS.outfitOf(st[on]));
+  return [on, ...mates.filter(k => k !== on)].slice(0, limit).sort((x, y) => x - y);
+}
+/* 스탠딩 카드 한 장. more = 관리 창에서만 붙는 순서 · 복장 단추 (js/stands.js) */
+function standCard(s, k, on, key, more) {
   const K = `data-sk="${key}"`;
-  /* 12-06 망령 「칸도 널널한데 2장만 보여줄 이유가 있어? 4~5장은 들어가는 거 아닌가」: 시트에서 미리 보는 스탠딩 5장 (휴대폰 두 칸 판은 4장 — css) */
-  const LIM = 5;
-  const show =
-    full || st.length <= LIM
-      ? st.map((s, k) => k)
-      : [Math.min(a, st.length - 1), ...st.map((s, k) => k).filter(k => k !== Math.min(a, st.length - 1))].slice(0, LIM).sort((x, y) => x - y);
-  return `<div class="stdw" data-sdz="${key}"><div class="stdz"><div class="stdzt"><b>그림을 여기로 끌어 놓기</b><span class="small muted">여러 장 · 폴더째 · 파일 이름이 라벨 · 같은 라벨은 그림만 바뀜</span></div>
-  <div class="row" style="gap:4px"><label class="btn sm pri" tabindex="0" role="button" data-kbd>파일 고르기<input type="file" accept="image/png,image/webp,image/gif,image/jpeg" multiple data-sfiles="${key}" hidden></label><label class="btn sm" tabindex="0" role="button" data-kbd>폴더 올리기<input type="file" webkitdirectory multiple data-sfiles="${key}" hidden></label><button type="button" class="btn sm ghost" data-act="scut" ${K} title="포트레이트 따기에서 자르거나 배경을 지운 뒤 스탠딩으로 올린다">✂ 자르기</button><span class="small muted" data-sprog="${key}"></span></div></div>
-  ${
-    st.length
-      ? `<div class="stgrid${full ? ' full' : ''}">${show
-          .map(k => [st[k], k])
-          .map(
-            ([
-              s,
-              k
-            ]) => `<div class="stc ${k === a ? 'on' : ''}"><div class="stcp" data-act="sdef" ${K} data-k="${k}" title="눌러서 기본 그림으로">${s.src ? `<img src="${esc(s.src)}" alt="" loading="lazy">` : ''}${k === a ? '<span class="stcon">기본</span>' : ''}${s.src ? `<button type="button" class="stzm" data-act="szoom" ${K} data-k="${k}" title="크게 보기">🔍</button>` : ''}</div>
+  return `<div class="stc ${on ? 'on' : ''}" ${more.attr}><div class="stcp" data-ofpic data-act="sdef" ${K} data-k="${k}" title="눌러서 기본 그림으로">${s.src ? `<img src="${esc(s.src)}" alt="" loading="lazy">` : ''}${on ? '<span class="stcon">기본</span>' : ''}${s.src ? `<button type="button" class="stzm" data-act="szoom" ${K} data-k="${k}" title="크게 보기">🔍</button>` : ''}</div>${more.tools}
    <div class="stcf"><input type="text" value="${esc(s.label || '')}" data-sl="${key}:${k}" placeholder="라벨" aria-label="라벨"><input type="number" value="${+s.point || 0}" data-spt="${key}:${k}" title="보정 — 위로 올릴 px (음수면 내림)" aria-label="보정"></div>
    <div class="stcf"><select data-skd="${key}:${k}" title="오레마스 무대에 서는 모양 — 자동: 그림 비율 · 스탠딩: 틀 없이 전신 · 초상: 네모 틀">${[
      ['', '모양 자동'],
@@ -802,11 +790,30 @@ function standsHtml(o, key, full) {
      .map(([v, n]) => `<option value="${v}" ${(s.kind || '') === v ? 'selected' : ''}>${n}</option>`)
      .join(
        ''
-     )}</select><label class="btn sm ghost" title="그림만 바꾸기" tabindex="0" role="button" data-kbd>교체<input type="file" accept="image/png,image/webp,image/gif,image/jpeg" data-srep="${key}:${k}" hidden></label><button type="button" class="btn sm ghost" data-act="scut" ${K} data-k="${k}" title="이 그림을 포트레이트 따기에서 다시 자르거나 배경을 지워 바꾼다" aria-label="자르기">✂</button><button type="button" class="btn sm ghost danger" data-act="sdel" ${K} data-k="${k}" aria-label="삭제">×</button></div></div>`
-          )
-          .join(
-            ''
-          )}</div>${!full && st.length > LIM ? `<button type="button" class="btn sm stmgr" data-act="smgr" ${K}>스탠딩 관리 · 전체 ${st.length}장 보기</button>` : ''}`
+     )}</select><label class="btn sm ghost" title="그림만 바꾸기" tabindex="0" role="button" data-kbd>교체<input type="file" accept="image/png,image/webp,image/gif,image/jpeg" data-srep="${key}:${k}" hidden></label><button type="button" class="btn sm ghost" data-act="scut" ${K} data-k="${k}" title="이 그림을 포트레이트 따기에서 다시 자르거나 배경을 지워 바꾼다" aria-label="자르기">✂</button><button type="button" class="btn sm ghost danger" data-act="sdel" ${K} data-k="${k}" aria-label="삭제">×</button></div></div>`;
+}
+/* 스탠딩 편집 (트레이너·포켓몬 공통): 카드에서 라벨·보정·모양을 바로 고치고, 그림 여러 장·폴더째 끌어 놓아 한 번에 올린다 (파일 이름 = 라벨, 같은 라벨은 그림만 교체) */
+function standsHtml(o, key, full) {
+  const st = o.stands || [],
+    a = +o.standActive || 0;
+  const K = `data-sk="${key}"`;
+  const SO = window.OM_STANDS;
+  const state = { stands: st, active: a };
+  /* 12-06 망령 「칸도 널널한데 2장만 보여줄 이유가 있어? 4~5장은 들어가는 거 아닌가」: 시트에서 미리 보는 스탠딩 5장 (휴대폰 두 칸 판은 4장 — css) */
+  const LIM = 5;
+  const card = (s, k) =>
+    standCard(s, k, k === a, key, full ? { attr: SO.cardAttr(key, state, k), tools: SO.tools(key, state, k) } : { attr: '', tools: '' });
+  return `<div class="stdw" data-sdz="${key}"><div class="stdz"><div class="stdzt"><b>그림을 여기로 끌어 놓기</b><span class="small muted">여러 장 · 폴더째 · 파일 이름이 라벨 · 같은 라벨은 그림만 바뀜</span></div>
+  <div class="row" style="gap:4px"><label class="btn sm pri" tabindex="0" role="button" data-kbd>파일 고르기<input type="file" accept="image/png,image/webp,image/gif,image/jpeg" multiple data-sfiles="${key}" hidden></label><label class="btn sm" tabindex="0" role="button" data-kbd>폴더 올리기<input type="file" webkitdirectory multiple data-sfiles="${key}" hidden></label><button type="button" class="btn sm ghost" data-act="scut" ${K} title="포트레이트 따기에서 자르거나 배경을 지운 뒤 스탠딩으로 올린다">✂ 자르기</button><span class="small muted" data-sprog="${key}"></span></div></div>
+  ${
+    st.length
+      ? `${full ? SO.bar(key, state) : ''}<div class="stgrid${full ? ' full' : ''}">${
+          full
+            ? SO.grid(key, state, card)
+            : standPreview(st, a, LIM)
+                .map(k => card(st[k], k))
+                .join('')
+        }</div>${!full && st.length > 1 ? `<button type="button" class="btn sm stmgr" data-act="smgr" ${K}>스탠딩 관리 · 순서 · 복장 · 전체 ${st.length}장</button>` : ''}`
       : '<div class="small muted" style="margin-top:6px">아직 없음 — 없으면 오레마스에서 위 이미지(초상)로 선다</div>'
   }
   <details class="stmore"><summary class="small muted">그림 주소로 추가</summary><div class="row" style="gap:4px;margin-top:4px"><input type="text" data-sul="${key}" placeholder="라벨" style="width:100px"><input type="text" data-suu="${key}" placeholder="https://…" style="flex:1;min-width:120px"><button type="button" class="btn sm" data-act="sadd" ${K}>추가</button></div></details></div>`;
@@ -862,6 +869,18 @@ function stChange(el) {
   }
   return false;
 }
+const stState = o => ({ stands: o.stands || [], active: +o.standActive || 0 });
+function stSet(o, next) {
+  o.stands = next.stands;
+  o.standActive = next.active;
+}
+/* 새 그림 한 장: 관리 창에서 보고 있는 복장으로 넣는다. 같은 이름이 있어 그림만 바꿨으면 true */
+function stPut(o, key, item) {
+  const state = stState(o);
+  const next = window.OM_STANDS.put(state, item, window.OM_STANDS.uploadTo(key, state));
+  stSet(o, next);
+  return next.rep;
+}
 async function stAct(b) {
   const R = stRef(b.dataset.sk);
   const o = R.o;
@@ -872,8 +891,7 @@ async function stAct(b) {
   else if (b.dataset.act === 'sdel') {
     const s = o.stands[k2];
     if (!s || !(await ask(`스탠딩 「${esc(s.label || '기본')}」을(를) 지울까요?`, '삭제'))) return;
-    o.stands.splice(k2, 1);
-    if (+o.standActive > k2 || +o.standActive >= o.stands.length) o.standActive = Math.max(0, (+o.standActive || 0) - 1);
+    stSet(o, window.OM_STANDS.remove(stState(o), k2));
   } else {
     const u = (((b.closest('.stdw') || document).querySelector(`[data-suu="${b.dataset.sk}"]`) || {}).value || '').trim();
     if (!/^https?:\/\//.test(u)) {
@@ -884,8 +902,7 @@ async function stAct(b) {
       (((b.closest('.stdw') || document).querySelector(`[data-sul="${b.dataset.sk}"]`) || {}).value || '').trim() ||
       decodeURIComponent(u.split('?')[0].split('/').pop() || '').replace(/\.[^.]+$/, '') ||
       '기본';
-    o.stands.push({ label: l, src: u, point: 0 });
-    if (o.stands.length === 1) o.standActive = 0;
+    stPut(o, b.dataset.sk, { label: l, src: u, point: 0 });
   }
   save();
   refreshTrainer(R.t);
@@ -941,7 +958,7 @@ function openStMgr(key) {
   if (!R.o) return;
   const l = openModal(
     `<div class="mhead"><h2>스탠딩 관리 — ${esc(R.o.name || '')}</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div><div class="mbody" data-stmgr="${key}">${standsHtml(R.o, key, true)}</div>`,
-    { wide: true }
+    { wide: true, onClose: () => window.OM_STANDS.forget(key) }
   );
   l.addEventListener('click', async e => {
     if (e.target.closest('[data-x]')) {
@@ -954,6 +971,18 @@ function openStMgr(key) {
     if (b && b.dataset.act === 'szoom') stZoom(b.dataset.sk, +b.dataset.k);
   });
   l.addEventListener('change', e => stChange(e.target));
+  window.OM_STANDS.bind(l, {
+    key,
+    get: () => stState(stRef(key).o),
+    set: next => {
+      const now = stRef(key);
+      stSet(now.o, next);
+      save();
+      refreshTrainer(now.t);
+    },
+    redraw: stMgrRedraw,
+    toast
+  });
 }
 function stMgrRedraw() {
   const mb = document.querySelector('[data-stmgr]');
@@ -1036,14 +1065,8 @@ async function stUpload(key, files) {
     const u = urls[k];
     if (!u) return;
     const label = f.name.replace(/\.[^.]+$/, '').trim() || '기본';
-    const s = o.stands.find(x => (x.label || '') === label);
-    if (s) {
-      s.src = u;
-      rp++;
-    } else {
-      o.stands.push({ label, src: u, point: 0 });
-      add++;
-    }
+    if (stPut(o, key, { label, src: u, point: 0 })) rp++;
+    else add++;
   });
   if (!had && o.stands.length) o.standActive = 0;
   if (add || rp) {
