@@ -212,20 +212,23 @@ window.OM_MOVEAUTO = (() => {
   }
 
   /* 12-27 망령 「안 걸리게 바꿀까요? 응」 · 「그거 둘 다 빼」(용의분노 · 일격필살): 대미지가 비례로 적혀 있어도 기술 대미지인 것 —
-    글에 그렇게 적힌 것(나이트헤드 · 분노의앞니 …) · 일격필살 · 위력 없는 공격기의 비례 대미지(용의분노) */
+    글에 그렇게 적힌 것(나이트헤드 · 분노의앞니 …) · 일격필살 · 위력 없는 공격기의 비례 대미지(용의분노)
+    12-27 망령 「그건 예외야」: 일격필살만은 『두목의 특권』 · 『차원의 특권』의 비례 반감을 받는다(keepHalf) */
   const MOVE_DAMAGE = [
     { re: /기술 대미지로 취급/ },
-    { re: /대상의 「최대 HP」만큼의 대미지를 입힌다/ },
+    { re: /대상의 「최대 HP」만큼의 대미지를 입힌다/, keepHalf: 1 },
     { re: /(^|[.\s])대상에게 \d+\/\d+(만큼)?의 비례 대미지를 입힌다/, noPower: 1 }
   ];
-  function isMoveDamage(mv) {
+  function moveDamageOf(mv) {
     const noPower = mv.cat !== '변화' && !parseFloat(mv.pow);
-    return MOVE_DAMAGE.some(x => x.re.test(String(mv.eff || '')) && (!x.noPower || noPower));
+    return MOVE_DAMAGE.find(x => x.re.test(String(mv.eff || '')) && (!x.noPower || noPower));
   }
-  /* 그런 기술이 대상에게 주는 비례 대미지에 asMove 를 붙인다 — fx 의 dmg 가 비례무시 · 비례 반감을 보지 않는다 */
+  /* 그런 기술이 대상에게 주는 비례 대미지에 asMove 를 붙인다 — fx 의 dmg 가 비례무시 · 비례 반감을 보지 않는다(keepHalf 면 반감은 본다) */
   function markMoveDamage(mv, groups) {
-    if (!isMoveDamage(mv)) return groups;
-    const mark = o => (o.k === 'dmg' && o.tgt !== 'self' ? Object.assign({}, o, { asMove: 1 }) : o);
+    const hit = moveDamageOf(mv);
+    if (!hit) return groups;
+    const flags = hit.keepHalf ? { asMove: 1, keepHalf: 1 } : { asMove: 1 };
+    const mark = o => (o.k === 'dmg' && o.tgt !== 'self' ? Object.assign({}, o, flags) : o);
     return groups.map(g => Object.assign({}, g, { ops: g.ops.map(mark) }));
   }
 

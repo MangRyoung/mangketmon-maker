@@ -1228,7 +1228,7 @@
               L.push(`${m.name} 비례 대미지를 받지 않는다 (${noindName(m, '')})`);
               continue;
             }
-            const hv = skipsIndirect(op) ? null : indHalf(m, v);
+            const hv = skipsIndirect(op) && !op.keepHalf ? null : indHalf(m, v);
             if (hv) v = hv.v;
             const floor = op.nofaint || (!skipsIndirect(op) && noind(m, 'noko')) ? 1 : 0;
             const d = Math.max(0, Math.min(v, m.hp.cur - floor));

@@ -2682,7 +2682,7 @@ window.OM_FX = (() => {
               L.push(`${m.name} 비례 대미지를 받지 않는다 (${noindName(m, '')})`);
               continue;
             }
-            const hv = skipsIndirect(op) ? null : indHalf(m, v);
+            const hv = skipsIndirect(op) && !op.keepHalf ? null : indHalf(m, v);
             if (hv) v = hv.v;
             const floor = op.nofaint || (!skipsIndirect(op) && noind(m, 'noko')) ? 1 : 0;
             const d = Math.max(0, Math.min(v, m.hp.cur - floor));
@@ -4906,7 +4906,7 @@ window.OM_FX = (() => {
       if (e.until >= 0 && t > e.until) continue;
       if (e.uses === 0) continue;
       if (itemOff(m, e)) continue;
-      if (!(e.kind === kind || (e.kind === '' && kind !== 'switch' && kind !== 'freesw' && kind !== 'recoilko'))) continue;
+      if (!(e.kind === kind || (e.kind === '' && kind !== 'switch' && kind !== 'freesw' && kind !== 'recoilko' && kind !== 'half'))) continue;
       if (hasCond(e) && !(q ? condAll(e, m, q.defMon || null, q, true) : condAll(e, m, null, null, true))) continue;
       /* 11-23 공격 문맥이 없는 판정(비례 대미지 · 공격 이외의 빈사)도 필드 조건(지역 · 적진알그룹 · 날씨 …)은 본다 — 기술 조건이 붙은 줄은 예전대로 통과 못 함 */ if (
         e.pc
