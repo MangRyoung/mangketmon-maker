@@ -2566,6 +2566,7 @@
     noindUse,
     indHalf,
     useBarrier,
+    landHit,
     healCut,
     noindHit,
     condTok,

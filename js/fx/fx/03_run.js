@@ -60,12 +60,11 @@
   }
   /* 반전된 회복을 대미지로 적용한다(효과 구문의 회복 · 드레인 · 꿀꺽). 돌려줌: 깎인 양 */
   function healInvHit(m, v, L, name, by) {
-    const d = Math.max(0, Math.min(+v || 0, m.hp.cur));
-    m.hp.latest = m.hp.cur;
-    m.hp.cur -= d;
-    L.push(`${m.name} 「${name}」 — ${by}: 회복이 대미지로 반전 −${d} (HP ${m.hp.cur}/${m.hp.max})${m.hp.cur <= 0 ? ' 빈사!' : ''}`);
+    const h = landHit(m, +v || 0);
+    const ko = m.hp.cur <= 0 ? ' 빈사!' : '';
+    L.push(`${m.name} 「${name}」 — ${by}: 회복이 대미지로 반전 −${h.d}${h.stop} (HP ${m.hp.cur}/${m.hp.max})${ko}${h.broke}`);
     if (m.hp.cur <= 0) m.entry = '';
-    return d;
+    return h.d;
   }
   function fieldNow() {
     const b = RUNB || (((window.OM_APP || {}).ST || {}).state || {}).battle || {};

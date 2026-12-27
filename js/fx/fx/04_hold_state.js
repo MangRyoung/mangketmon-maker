@@ -1017,13 +1017,21 @@
     return !!(op.cost || op.asMove);
   }
   /* 12-27 망령(결정 카드 「배리어에 막히게」 · 「응 막히게」): 비례 대미지 기술 · 일격필살 · 포텐셜 구문의 대미지도 레이드 배리어에서 멈춘다.
-    웹툴이 시작할 때 useBarrier 로 { of(m) → 배리어 HP, hit(m, 배리어, lines) → 깨짐 처리 } 를 맡긴다(engine/field.js 와 같은 꼴). 체력 소비는 막지 않는다 */
+    웹툴이 시작할 때 useBarrier 로 { of(m) → 배리어 HP, hit(m, 배리어, lines) → 깨짐 처리, hurt(m, v) → 배리어까지만 깎기 } 를 맡긴다(engine/field.js 와 같은 꼴). 체력 소비는 막지 않는다 */
   let BARRIER = null;
   function useBarrier(barrier) {
     BARRIER = barrier || null;
   }
   function raidBarrier(op, m) {
     return BARRIER && !op.cost ? +BARRIER.of(m) || 0 : 0;
+  }
+  /* 구문이 아닌 대미지(회복반전 · 소지품)를 넣는다. 돌려줌 { d: 깎인 양, stop · broke: 로그에 붙일 말 } — 12-27 망령(결정 카드 「전부 막기」) */
+  function landHit(m, v) {
+    if (BARRIER && BARRIER.hurt) return BARRIER.hurt(m, v);
+    const d = Math.max(0, Math.min(v, m.hp.cur));
+    m.hp.latest = m.hp.cur;
+    m.hp.cur -= d;
+    return { d, stop: '', broke: '' };
   }
   function noindName(m, kind) {
     for (const e of (m.fx && m.fx.noind) || []) {
