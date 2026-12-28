@@ -6672,6 +6672,21 @@ window.OM_FX = (() => {
     for (const f in ROLE_FAM) if (ROLE_FAM[f].some(x => x.replace(/\s/g, '') === k)) return true;
     return false;
   }
+  /* 12-28 제보 「서로 올드타입인데 약점내성이 올드타입 방호무시에 당했어요」: 『올드 타입』 ①의 「『올드 타입』 이외」는 포텐셜 이름이 아니라 그것을 지닌 포켓몬을 말한다 —
+     맞는 쪽도 올드 타입 계열이면 【방호】를 뚫지 않는다. 계열 이름은 제작기 02_calc.js 의 OLDK 와 같게 */
+  const OLD_KINDS = ['올드 타입', '리전 폼', '다이맥스', '메가진화', '고대종', '공명종', '전설종'];
+  const isOldMon = m =>
+    (m.pots || []).some(
+      p =>
+        p &&
+        !p.ph &&
+        /분류/.test(p.kind || '') &&
+        OLD_KINDS.includes(
+          String(p.name || '')
+            .replace(/『|』/g, '')
+            .trim()
+        )
+    );
   function hoIgnOf(atk, def, q) {
     if (!atk || !def || atk.id === def.id) return null;
     const L = [].concat(atk.pots || [], atk.excl ? [atk.excl] : [], atk.exclX || []);
@@ -6679,8 +6694,8 @@ window.OM_FX = (() => {
     for (const p of L) {
       if (!p || p.ph) continue;
       const t = String(p.eff || '');
-      if (/『\s*올드\s*타입\s*』\s*『\s*역할\s*포텐셜\s*』\s*이외의\s*포텐셜의\s*【\s*방호\s*】\s*(?:를|을)?\s*무시/.test(t))
-        R.push({ by: p.name, ok: n => !/올드\s*타입/.test(n) && !isRoleName(n) });
+      if (/『\s*올드\s*타입\s*』\s*『\s*역할\s*포텐셜\s*』\s*이외의\s*포텐셜의\s*【\s*방호\s*】\s*(?:를|을)?\s*무시/.test(t) && !isOldMon(def))
+        R.push({ by: p.name, ok: n => !isRoleName(n) });
       /* 11-26 09:28 망령 「킬러류 이건 이제 자동화 된 거야?」 — 『킬러』 ② 「①이 발동했을 때 대상의 『에이스』 포텐셜의 【방호】 효과를 무시한다」: 맞는 쪽의 그 역할 계열(에이스 · 서브 에이스 · 링크 에이스 · 킬링 에이스) 포텐셜이 거는 【방호】 완화 줄만 건너뛴다. ①(『에이스』에게 ×1.33)이 걸리는 상대 = 그 계열 포텐셜을 가진 상대라 조건은 따로 안 본다 */
       {
         const r = t.match(/(?:대상|상대)의\s*『\s*([^』]+?)\s*』\s*포텐셜의\s*【\s*방호\s*】\s*(?:효과)?(?:를|을)?\s*무시/);
