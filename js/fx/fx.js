@@ -6675,18 +6675,35 @@ window.OM_FX = (() => {
   /* 12-28 제보 「서로 올드타입인데 약점내성이 올드타입 방호무시에 당했어요」: 『올드 타입』 ①의 「『올드 타입』 이외」는 포텐셜 이름이 아니라 그것을 지닌 포켓몬을 말한다 —
      맞는 쪽도 올드 타입 계열이면 【방호】를 뚫지 않는다. 계열 이름은 제작기 02_calc.js 의 OLDK 와 같게 */
   const OLD_KINDS = ['올드 타입', '리전 폼', '다이맥스', '메가진화', '고대종', '공명종', '전설종'];
-  const isOldMon = m =>
+  const hasClass = (m, names) =>
     (m.pots || []).some(
       p =>
         p &&
         !p.ph &&
         /분류/.test(p.kind || '') &&
-        OLD_KINDS.includes(
+        names.includes(
           String(p.name || '')
             .replace(/『|』/g, '')
             .trim()
         )
     );
+  /* 12-28 망령 「일단 넣어」: 『올드 타입』 ①을 막는 분류의 글 — 적응종 · 변종(하프 = 「…혼혈인 『변종』」)은 그 포켓몬을 때릴 때만, 델타종 · 전설종 ②는 필드 위에 있는 한 누구를 때리든(field).
+     except = 그 분류인 포켓몬이 때릴 때는 막지 않는다 */
+  const OLD_BLOCK = [
+    { re: /『\s*올드\s*타입\s*』의\s*효과를\s*받지\s*않는다/ },
+    { re: /『\s*올드\s*타입\s*』을\s*무효화한다/ },
+    { re: /혼혈인\s*『\s*변종\s*』/ },
+    { re: /필드\s*위에\s*있는\s*한\s*『\s*올드\s*타입\s*』의\s*효과를\s*무효화한다/, field: true },
+    { re: /필드\s*위에\s*있는\s*한\s*『\s*전설종\s*』\s*이외의\s*『\s*올드\s*타입\s*』의\s*①을\s*무효화한다/, field: true, except: '전설종' }
+  ];
+  const blocksOld = (m, row) => (m.pots || []).some(p => p && !p.ph && !(m.potOff || {})[p.name] && row.re.test(String(p.eff || '')));
+  /* 때리는 쪽의 『올드 타입』 ①이 이 상대에게 듣나 */
+  function oldPierces(atk, def) {
+    if (hasClass(def, OLD_KINDS)) return false;
+    const B0 = RUNB || (((window.OM_APP || {}).ST || {}).state || {}).battle || {};
+    const onField = Object.values(B0.mons || {}).filter(m => m && m.entry && m.hp && +m.hp.cur > 0);
+    return !OLD_BLOCK.some(row => !(row.except && hasClass(atk, [row.except])) && (row.field ? onField : [def]).some(m => blocksOld(m, row)));
+  }
   function hoIgnOf(atk, def, q) {
     if (!atk || !def || atk.id === def.id) return null;
     const L = [].concat(atk.pots || [], atk.excl ? [atk.excl] : [], atk.exclX || []);
@@ -6694,7 +6711,7 @@ window.OM_FX = (() => {
     for (const p of L) {
       if (!p || p.ph) continue;
       const t = String(p.eff || '');
-      if (/『\s*올드\s*타입\s*』\s*『\s*역할\s*포텐셜\s*』\s*이외의\s*포텐셜의\s*【\s*방호\s*】\s*(?:를|을)?\s*무시/.test(t) && !isOldMon(def))
+      if (/『\s*올드\s*타입\s*』\s*『\s*역할\s*포텐셜\s*』\s*이외의\s*포텐셜의\s*【\s*방호\s*】\s*(?:를|을)?\s*무시/.test(t) && oldPierces(atk, def))
         R.push({ by: p.name, ok: n => !isRoleName(n) });
       /* 11-26 09:28 망령 「킬러류 이건 이제 자동화 된 거야?」 — 『킬러』 ② 「①이 발동했을 때 대상의 『에이스』 포텐셜의 【방호】 효과를 무시한다」: 맞는 쪽의 그 역할 계열(에이스 · 서브 에이스 · 링크 에이스 · 킬링 에이스) 포텐셜이 거는 【방호】 완화 줄만 건너뛴다. ①(『에이스』에게 ×1.33)이 걸리는 상대 = 그 계열 포텐셜을 가진 상대라 조건은 따로 안 본다 */
       {
