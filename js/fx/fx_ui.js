@@ -1617,7 +1617,7 @@ window.OM_FX_UI = (() => {
 .fxg-k:hover{border-color:currentColor}.fxg-k.on{background:color-mix(in srgb,currentColor 14%,transparent);border-color:currentColor;font-weight:700}
 .fxg-form{margin-top:8px;border-top:1px solid color-mix(in srgb,currentColor 15%,transparent);padding-top:8px}
 .fxg-ttl{font-size:13px;margin-bottom:6px}.fxg-ttl span{opacity:.7;font-size:12px;margin-left:6px}
-.fxg-form .row,.fxg-form .ggrid{flex-wrap:wrap;gap:6px 10px}.fxg-form label{display:inline-flex;align-items:center;gap:4px}
+.fxg-form .row,.fxg-form .ggrid{flex-wrap:wrap;gap:6px 10px}.fxg-form label{display:inline-flex;align-items:center;gap:4px;max-width:100%}
 .fxg-ty{display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:6px;align-items:center}.fxg-ty>.small{flex-basis:100%}.fxg-tyc{font-size:12.5px}
 .fxg-opt{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-top:8px;font-size:12.5px;opacity:.95}
 .fxg-out{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}.fxg-out code{flex:1;min-width:180px;font-family:var(--mono,monospace);font-size:12.5px;padding:5px 8px;border-radius:6px;background:color-mix(in srgb,currentColor 7%,transparent);white-space:pre-wrap;word-break:break-all}
