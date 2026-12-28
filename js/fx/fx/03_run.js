@@ -836,13 +836,14 @@
                 ref = fr;
               }
               const st = Object.assign({}, o2.stats || {});
+              const picked = [];
               for (const p of op.picks) {
-                const k = pickStat(ref, p.lo);
-                const v = k === 'speed' && p.spd != null ? p.spd : p.v;
+                const { k, v } = pickOf(ref, p);
                 st[k] = st[k] == null ? v : op.k === 'rank' ? st[k] + v : st[k] * v;
+                picked.push(Object.assign({ k }, p));
                 L.push(`${ref === m ? m.name : ref.name + ' 기준'} 가장 ${p.lo ? '낮은' : '높은'} 능력치 → 「${STAT_KO[k]}」`);
               }
-              o2 = Object.assign({}, o2, { stats: st });
+              o2 = Object.assign({}, o2, { stats: st }, ref === m ? { picked } : {});
             }
             o2 = await rankPickSwap(m, o2, self, name, ctx, L);
             L.push(...applyStats(m, o2, self, name));

@@ -398,6 +398,11 @@ window.OM_FX = (() => {
     }
     return PICK5[bi - 1];
   }
+  /* 「최고×1.2 · 최저+1」 한 조각이 그 포켓몬에게는 어느 능력치에 얼마인지 (「스피드면」 값까지) */
+  function pickOf(m, p) {
+    const k = pickStat(m, p.lo);
+    return { k, v: k === 'speed' && p.spd != null ? p.spd : p.v };
+  }
   /* 12-05 망령 「만들어」 (따라큐 『수수께끼 탈』): 해석 차단은 묻는 쪽이 조건을 따지지 않으므로 여기서 자신 쪽 조건(탈미발동 · 상태: …)을 본다 */
   /* 12-07 망령 「매직미러 ② 특성 글이 너무 길다」 → 기술 태그 「#반사 불가」: 그 25개 기술은 어떤 「반사」 로도 되돌리지 않는다.
     기술 DB 태그(제작기 data/db.js)가 기준이고, 태그가 안 실린 옛 기술표(웹툴 data/moves.js 등)를 위해 이름 표도 둔다 */
@@ -2296,13 +2301,14 @@ window.OM_FX = (() => {
                 ref = fr;
               }
               const st = Object.assign({}, o2.stats || {});
+              const picked = [];
               for (const p of op.picks) {
-                const k = pickStat(ref, p.lo);
-                const v = k === 'speed' && p.spd != null ? p.spd : p.v;
+                const { k, v } = pickOf(ref, p);
                 st[k] = st[k] == null ? v : op.k === 'rank' ? st[k] + v : st[k] * v;
+                picked.push(Object.assign({ k }, p));
                 L.push(`${ref === m ? m.name : ref.name + ' 기준'} 가장 ${p.lo ? '낮은' : '높은'} 능력치 → 「${STAT_KO[k]}」`);
               }
-              o2 = Object.assign({}, o2, { stats: st });
+              o2 = Object.assign({}, o2, { stats: st }, ref === m ? { picked } : {});
             }
             o2 = await rankPickSwap(m, o2, self, name, ctx, L);
             L.push(...applyStats(m, o2, self, name));
@@ -4068,6 +4074,7 @@ window.OM_FX = (() => {
     종족치 항목의 v 는 건 순간 그 포켓몬의 값이라, 옮길 때는 ch(바꾼 폭)로 새 포켓몬 값을 다시 셈한다 (복사:상대최고 처럼 ch 가 없는 것은 옮기지 않는다) */
   function holdCopy(nm, list, e0) {
     const e = JSON.parse(JSON.stringify(e0));
+    if (list === 'mults') return multRepick(nm, e);
     if (list !== 'bases') return e;
     if (!Array.isArray(nm.base) || !(e.ch || []).length) return null;
     const cur = nm.base.slice();
@@ -4075,6 +4082,24 @@ window.OM_FX = (() => {
     for (const c of e.ch) {
       const val = c.m === 'val' ? c.n : c.m === 'rank' ? RANK_LO[RANKL[c.v]] : gradeStepV(+(e.v[c.s] != null ? e.v[c.s] : cur[c.s]), c.n);
       e.v[c.s] = Math.max(1, val);
+    }
+    return e;
+  }
+  /* 12-28 망령 「죽어내밀기로 나온 다른 아군의 가장 높은 능력이 아니라 죽었던 아군의 가장 높은 능력을 그대로 강화하네요」 (특성 「지원」):
+    「가장 높은(낮은) 능력」 배율은 고른 기록(e.picked)을 들고 다니다가, 옮길 때 새 포켓몬의 능력치로 다시 고른다 */
+  function multRepick(nm, e) {
+    if (!(e.picked || []).length) return e;
+    const mul = (k, v) => {
+      e.stats[k] = Math.round((+e.stats[k] || 1) * v * 1000) / 1000;
+      if (Math.abs(e.stats[k] - 1) < 0.002) delete e.stats[k];
+    };
+    for (const p of e.picked) {
+      const old = p.k === 'speed' && p.spd != null ? p.spd : p.v;
+      const now = pickOf(nm, p);
+      if (now.k === p.k) continue;
+      mul(p.k, 1 / old);
+      mul(now.k, now.v);
+      p.k = now.k;
     }
     return e;
   }
@@ -4624,6 +4649,8 @@ window.OM_FX = (() => {
         }
         const had = e.stats[k] != null;
         e.stats[k] = Math.round((+e.stats[k] || 1) * v * 1000) / 1000;
+        const picked = (op.picked || []).filter(p => p.k === k);
+        if (picked.length) e.picked = [...(e.picked || []), ...picked];
         if (RUNSTK) {
           e.cnt = e.cnt || {};
           e.cnt[k] = (+e.cnt[k] || (had ? 1 : 0)) + 1;

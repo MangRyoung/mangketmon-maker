@@ -17,6 +17,7 @@
     종족치 항목의 v 는 건 순간 그 포켓몬의 값이라, 옮길 때는 ch(바꾼 폭)로 새 포켓몬 값을 다시 셈한다 (복사:상대최고 처럼 ch 가 없는 것은 옮기지 않는다) */
   function holdCopy(nm, list, e0) {
     const e = JSON.parse(JSON.stringify(e0));
+    if (list === 'mults') return multRepick(nm, e);
     if (list !== 'bases') return e;
     if (!Array.isArray(nm.base) || !(e.ch || []).length) return null;
     const cur = nm.base.slice();
@@ -24,6 +25,24 @@
     for (const c of e.ch) {
       const val = c.m === 'val' ? c.n : c.m === 'rank' ? RANK_LO[RANKL[c.v]] : gradeStepV(+(e.v[c.s] != null ? e.v[c.s] : cur[c.s]), c.n);
       e.v[c.s] = Math.max(1, val);
+    }
+    return e;
+  }
+  /* 12-28 망령 「죽어내밀기로 나온 다른 아군의 가장 높은 능력이 아니라 죽었던 아군의 가장 높은 능력을 그대로 강화하네요」 (특성 「지원」):
+    「가장 높은(낮은) 능력」 배율은 고른 기록(e.picked)을 들고 다니다가, 옮길 때 새 포켓몬의 능력치로 다시 고른다 */
+  function multRepick(nm, e) {
+    if (!(e.picked || []).length) return e;
+    const mul = (k, v) => {
+      e.stats[k] = Math.round((+e.stats[k] || 1) * v * 1000) / 1000;
+      if (Math.abs(e.stats[k] - 1) < 0.002) delete e.stats[k];
+    };
+    for (const p of e.picked) {
+      const old = p.k === 'speed' && p.spd != null ? p.spd : p.v;
+      const now = pickOf(nm, p);
+      if (now.k === p.k) continue;
+      mul(p.k, 1 / old);
+      mul(now.k, now.v);
+      p.k = now.k;
     }
     return e;
   }
@@ -573,6 +592,8 @@
         }
         const had = e.stats[k] != null;
         e.stats[k] = Math.round((+e.stats[k] || 1) * v * 1000) / 1000;
+        const picked = (op.picked || []).filter(p => p.k === k);
+        if (picked.length) e.picked = [...(e.picked || []), ...picked];
         if (RUNSTK) {
           e.cnt = e.cnt || {};
           e.cnt[k] = (+e.cnt[k] || (had ? 1 : 0)) + 1;
