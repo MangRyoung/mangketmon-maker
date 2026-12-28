@@ -29,7 +29,8 @@
     return e;
   }
   /* 12-28 망령 「죽어내밀기로 나온 다른 아군의 가장 높은 능력이 아니라 죽었던 아군의 가장 높은 능력을 그대로 강화하네요」 (특성 「지원」):
-    「가장 높은(낮은) 능력」 배율은 고른 기록(e.picked)을 들고 다니다가, 옮길 때 새 포켓몬의 능력치로 다시 고른다 */
+    「가장 높은(낮은) 능력」 배율은 고른 기록(e.picked)을 들고 다니다가, 옮길 때 새 포켓몬의 능력치로 다시 고른다.
+    손으로 고쳐 떼어 낸 능력(e.stats 에 없음)은 건너뛴다 */
   function multRepick(nm, e) {
     if (!(e.picked || []).length) return e;
     const mul = (k, v) => {
@@ -39,7 +40,7 @@
     for (const p of e.picked) {
       const old = p.k === 'speed' && p.spd != null ? p.spd : p.v;
       const now = pickOf(nm, p);
-      if (now.k === p.k) continue;
+      if (now.k === p.k || e.stats[p.k] == null) continue;
       mul(p.k, 1 / old);
       mul(now.k, now.v);
       p.k = now.k;
