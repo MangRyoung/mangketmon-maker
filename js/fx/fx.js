@@ -86,6 +86,7 @@ window.OM_FX = (() => {
     ally1s: '자신 포함 아군 1체',
     adj: '옆 아군',
     enemy1: '상대 1체',
+    foept: '상대 PT 전체',
     front: '정면',
     syncally: '동조된 아군',
     syncfoe: '동조된 상대',
@@ -117,6 +118,8 @@ window.OM_FX = (() => {
     아군: 'allyx',
     상대전체: 'enemy',
     상대: 'enemy',
+    상대PT: 'foept',
+    상대PT전체: 'foept',
     자신이외: 'others',
     자신제외아군전체: 'allyx',
     자신제외아군: 'allyx',
@@ -1372,6 +1375,9 @@ window.OM_FX = (() => {
         return allies.filter(m => m.id !== self.id);
       /* 10-27 드래곤옐 */ case 'enemy':
         return enemies;
+      /* 12-28 「상대 PT의 모든 데이터와 「소지품」을 해석한다」(히파르코스 『천공의 눈』): 볼 안의 상대까지 */
+      case 'foept':
+        return Object.values(b.mons || {}).filter(m => m && alive(m) && teamOf(b, m) !== tm && pre(m));
       case 'others':
         return [...allies, ...enemies].filter(m => m.id !== self.id);
       case 'all':

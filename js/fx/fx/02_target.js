@@ -299,6 +299,9 @@
         return allies.filter(m => m.id !== self.id);
       /* 10-27 드래곤옐 */ case 'enemy':
         return enemies;
+      /* 12-28 「상대 PT의 모든 데이터와 「소지품」을 해석한다」(히파르코스 『천공의 눈』): 볼 안의 상대까지 */
+      case 'foept':
+        return Object.values(b.mons || {}).filter(m => m && alive(m) && teamOf(b, m) !== tm && pre(m));
       case 'others':
         return [...allies, ...enemies].filter(m => m.id !== self.id);
       case 'all':
