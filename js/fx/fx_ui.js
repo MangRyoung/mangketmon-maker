@@ -307,9 +307,12 @@ window.OM_FX_UI = (() => {
       v || 'self'
     );
   const tySel = (id, v, none) => sel(id, [...(none ? [['', none]] : []), ...TYPES.map(t => [t, FX().TYPE_KO[t]])], v || '');
+  /* 12-28 망령 「매크로의 상태 리스트는 가나다순 정렬이면 좋을 듯」: 상태 고르기 칸은 이름 가나다순 */
   const stOpts = () => {
     const st = (DB().states || {}).st || {};
-    return Object.keys(st).map(k => [k, st[k].ko]);
+    return Object.keys(st)
+      .map(k => [k, st[k].ko])
+      .sort((a, b) => String(a[1]).localeCompare(String(b[1]), 'ko'));
   };
   const stSel = (id, v) => sel(id, stOpts(), v || 'Burn');
   /* 12-06 망령 「자동화 구문에 필드 전개는 왜 없어?」: 구문 「이계 이름 [N턴]」 — 이름은 시트 「필드 전개」 칸 이름 (머리말 「절계/」 같은 건 붙여도 떼고 찾는다) */
