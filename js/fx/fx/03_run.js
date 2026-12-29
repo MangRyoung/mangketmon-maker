@@ -1005,6 +1005,7 @@
               'pit',
               'ait',
               'fm',
+              'uniq',
               'oeg',
               'onm',
               'syn',

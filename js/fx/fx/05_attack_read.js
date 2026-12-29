@@ -1652,7 +1652,7 @@
       }
       if (!R.length) return null;
       return e => {
-        const r = e && R.find(x => x.nm === nq(e.name));
+        const r = e && R.find(x => x.nm === nq(e.name) || (e.uniq && x.nm === nq(e.uniq)));
         return r ? r.by : null;
       };
     } catch (x) {
@@ -1665,8 +1665,20 @@
     const b = RUNB || (((window.OM_APP || {}).ST || {}).state || {}).battle || {};
     return teamOf(b, atk) === teamOf(b, def);
   }
+  /* 12-29 망령 「병법술은 유일이잖아. 중첩이 안되야지」: 완화 줄의 「유일」(uniq = 묶는 이름, 1 이면 자기 이름) — 같은 이름끼리는 누가 가졌든 가장 센 것 하나만.
+     seen 에 지금까지 곱한 것을 적고, 새로 곱할 배율을 돌려준다(0 = 이미 같거나 더 센 것이 걸렸다) */
+  function uniqTake(seen, e, v, out) {
+    if (!e.uniq) return v;
+    const nm = e.uniq === 1 ? e.name : e.uniq;
+    const was = seen[nm];
+    if (was && was.v <= v) return 0;
+    if (was) out.names = out.names.filter(x => x.uniq !== nm);
+    seen[nm] = { v };
+    return was ? v / was.v : v;
+  }
   function attackMods(atk, def, q) {
     const out = { boost: 1, guard: 1, cg: 0, cr: 0, cx: '', names: [] };
+    const UNIQ = {};
     const HOI = hoIgnOf(atk, def, q);
     const NIG = nameIgnOf(atk, q);
     for (const e of liveMods(atk)) {
@@ -1757,7 +1769,9 @@
       /* 관통무시만 있는 줄은 웹툴 방어 판정 몫 */ const onlyCx = +e.v === 1 && !e.cg;
       if (onlyCx && (atk.id === def.id || (q && q.cat === '변화'))) continue;
       /* 급소만 막는 효과(조가비갑옷 …)는 자기 기술 · 변화기에선 이름을 안 띄운다 */ const tv = vTune(def, e, qq, atk);
-      out.guard *= tv;
+      const take = uniqTake(UNIQ, e, tv, out);
+      if (!take) continue;
+      out.guard *= take;
       if (e.ed) out.endure = 1;
       if (e.df) {
         out.defer = e.name || '미루기';
@@ -1769,6 +1783,7 @@
         key: e.key,
         kind: e.kind,
         who: def.id,
+        uniq: e.uniq === 1 ? e.name : e.uniq,
         txt: `${def.name} 「${e.name}」 ${e.df ? '빈사 대미지를 행동 뒤로' : e.ed ? (+tv === 1 ? '' : '×' + tv + ' · ') + '빈사 견딤' : onlyCx && e.cx === 'none' ? '급소 없음' : +e.v === 1 && +e.cg < 0 ? '급소에 맞기 쉬움 C+' + -e.cg : +e.v === 1 && +e.cg > 0 ? '급소 방호 ' + e.cg : '×' + tv}`
       });
     }
@@ -1791,8 +1806,11 @@
           if (!matchMod(Object.assign({}, e, { st: '' }), qq)) continue;
           if (!dynOk(e, M, atk, qq)) continue;
           if (!pcPass(e, M, q)) continue;
-          out.guard *= vTune(def, e);
-          out.names.push({ key: e.key + '|fm', kind: e.kind, who: M.id, txt: `${M.name} 「${e.name}」 상대 기술 ×${e.v}` });
+          const take = uniqTake(UNIQ, e, vTune(def, e), out);
+          if (!take) continue;
+          out.guard *= take;
+          const uniq = e.uniq === 1 ? e.name : e.uniq;
+          out.names.push({ key: e.key + '|fm', kind: e.kind, who: M.id, uniq, txt: `${M.name} 「${e.name}」 상대 기술 ×${e.v}` });
         }
       }
     }

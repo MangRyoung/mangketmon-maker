@@ -1116,6 +1116,7 @@
     if (e.cat === 'special') parts.push('특수');
     if (e.cat === 'status') parts.push('변화기');
     if (e.fm) parts.push('상대 기술 자체(누구에게 맞든)');
+    if (e.uniq) parts.push('【유일】' + (e.uniq === 1 ? '' : ` 『${e.uniq}』`));
     if (e.eff === 'super') parts.push('효과 굉장');
     if (e.eff === 'weak') parts.push('효과 별로');
     if (e.eff === 'normal') parts.push('상성 1배');

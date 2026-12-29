@@ -2496,6 +2496,7 @@ window.OM_FX = (() => {
               'pit',
               'ait',
               'fm',
+              'uniq',
               'oeg',
               'onm',
               'syn',
@@ -5195,6 +5196,7 @@ window.OM_FX = (() => {
     if (e.cat === 'special') parts.push('특수');
     if (e.cat === 'status') parts.push('변화기');
     if (e.fm) parts.push('상대 기술 자체(누구에게 맞든)');
+    if (e.uniq) parts.push('【유일】' + (e.uniq === 1 ? '' : ` 『${e.uniq}』`));
     if (e.eff === 'super') parts.push('효과 굉장');
     if (e.eff === 'weak') parts.push('효과 별로');
     if (e.eff === 'normal') parts.push('상성 1배');
@@ -6923,7 +6925,7 @@ window.OM_FX = (() => {
       }
       if (!R.length) return null;
       return e => {
-        const r = e && R.find(x => x.nm === nq(e.name));
+        const r = e && R.find(x => x.nm === nq(e.name) || (e.uniq && x.nm === nq(e.uniq)));
         return r ? r.by : null;
       };
     } catch (x) {
@@ -6936,8 +6938,20 @@ window.OM_FX = (() => {
     const b = RUNB || (((window.OM_APP || {}).ST || {}).state || {}).battle || {};
     return teamOf(b, atk) === teamOf(b, def);
   }
+  /* 12-29 망령 「병법술은 유일이잖아. 중첩이 안되야지」: 완화 줄의 「유일」(uniq = 묶는 이름, 1 이면 자기 이름) — 같은 이름끼리는 누가 가졌든 가장 센 것 하나만.
+     seen 에 지금까지 곱한 것을 적고, 새로 곱할 배율을 돌려준다(0 = 이미 같거나 더 센 것이 걸렸다) */
+  function uniqTake(seen, e, v, out) {
+    if (!e.uniq) return v;
+    const nm = e.uniq === 1 ? e.name : e.uniq;
+    const was = seen[nm];
+    if (was && was.v <= v) return 0;
+    if (was) out.names = out.names.filter(x => x.uniq !== nm);
+    seen[nm] = { v };
+    return was ? v / was.v : v;
+  }
   function attackMods(atk, def, q) {
     const out = { boost: 1, guard: 1, cg: 0, cr: 0, cx: '', names: [] };
+    const UNIQ = {};
     const HOI = hoIgnOf(atk, def, q);
     const NIG = nameIgnOf(atk, q);
     for (const e of liveMods(atk)) {
@@ -7028,7 +7042,9 @@ window.OM_FX = (() => {
       /* 관통무시만 있는 줄은 웹툴 방어 판정 몫 */ const onlyCx = +e.v === 1 && !e.cg;
       if (onlyCx && (atk.id === def.id || (q && q.cat === '변화'))) continue;
       /* 급소만 막는 효과(조가비갑옷 …)는 자기 기술 · 변화기에선 이름을 안 띄운다 */ const tv = vTune(def, e, qq, atk);
-      out.guard *= tv;
+      const take = uniqTake(UNIQ, e, tv, out);
+      if (!take) continue;
+      out.guard *= take;
       if (e.ed) out.endure = 1;
       if (e.df) {
         out.defer = e.name || '미루기';
@@ -7040,6 +7056,7 @@ window.OM_FX = (() => {
         key: e.key,
         kind: e.kind,
         who: def.id,
+        uniq: e.uniq === 1 ? e.name : e.uniq,
         txt: `${def.name} 「${e.name}」 ${e.df ? '빈사 대미지를 행동 뒤로' : e.ed ? (+tv === 1 ? '' : '×' + tv + ' · ') + '빈사 견딤' : onlyCx && e.cx === 'none' ? '급소 없음' : +e.v === 1 && +e.cg < 0 ? '급소에 맞기 쉬움 C+' + -e.cg : +e.v === 1 && +e.cg > 0 ? '급소 방호 ' + e.cg : '×' + tv}`
       });
     }
@@ -7062,8 +7079,11 @@ window.OM_FX = (() => {
           if (!matchMod(Object.assign({}, e, { st: '' }), qq)) continue;
           if (!dynOk(e, M, atk, qq)) continue;
           if (!pcPass(e, M, q)) continue;
-          out.guard *= vTune(def, e);
-          out.names.push({ key: e.key + '|fm', kind: e.kind, who: M.id, txt: `${M.name} 「${e.name}」 상대 기술 ×${e.v}` });
+          const take = uniqTake(UNIQ, e, vTune(def, e), out);
+          if (!take) continue;
+          out.guard *= take;
+          const uniq = e.uniq === 1 ? e.name : e.uniq;
+          out.names.push({ key: e.key + '|fm', kind: e.kind, who: M.id, uniq, txt: `${M.name} 「${e.name}」 상대 기술 ×${e.v}` });
         }
       }
     }
@@ -8202,6 +8222,11 @@ window.OM_FX = (() => {
         if (has('특수') || has('특수기')) op.cat = 'special';
         if (has('변화') || has('변화기')) op.cat = 'status';
         if (has('기술자체')) op.fm = 1;
+        /* 12-29 망령 「병법술은 유일이잖아」: 완화 줄 「유일」 · 「유일:이름」 = 그 이름끼리는 겹치지 않고 가장 센 것 하나만 */
+        if (head === '완화') {
+          const ui = words.findIndex(w => /^유일(?:[:：].+)?$/.test(w));
+          if (ui >= 0) op.uniq = words.splice(ui, 1)[0].replace(/^유일[:：]?/, '') || 1;
+        }
         /* 11-10 망령 「병법술은 상대의 전체기 자체에 0.8배」: 완화 줄 「기술자체」 = 이 포켓몬이 필드에 있는 동안 상대 편이 내보낸 그 기술은 누구에게 맞든(자기 편 · 상대 편 모두) 이 배율 — 【수세】는 이 포켓몬 기준 */ /* 11-10 망령 「물리/특수/변화기 다 조건으로 체크할 수 있어?」: 「변화기」 · 「물리기」 · 「특수기」 도 (예전엔 변화기가 모르는 말로 빠져 「모든 기술」이 됐다) */ if (
           has('굉장')
         )
@@ -9689,6 +9714,7 @@ window.OM_FX = (() => {
           if (op.cat === 'special') s += ' 특수';
           if (op.cat === 'status') s += ' 변화기';
           if (op.fm) s += ' 기술자체';
+          if (op.uniq) s += ' 유일' + (op.uniq === 1 ? '' : ':' + op.uniq);
           if (op.eff === 'super') s += ' 굉장';
           if (op.eff === 'weak') s += ' 별로';
           if (op.eff === 'normal') s += ' 보통';
