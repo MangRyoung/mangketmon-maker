@@ -479,6 +479,7 @@ const SH_ERR_KO = {
   quota_exceeded: '공유 저장소 용량 초과',
   unavailable: '일시적인 연결 문제',
   revoked: '접근 권한이 바뀜',
+  need_login: '로그인하고 승인을 받은 계정만 저장됩니다',
   not_granted: '공유 저장소 사용이 허용되지 않음',
   capability_disabled: '공유 저장소를 쓸 수 없는 화면'
 };
@@ -528,6 +529,13 @@ let shTimer = null,
   올릴 때마다 그 문서가 같은 종류를 보고 있는 창 수만큼 실시간으로 나간다. 이 브라우저 저장(0.3초)과 닫기 전 올리기 · 「지금 올리기」(flushNow)는 그대로.
   올리는 사이에 또 고친 것(SH.again)도 바로 잇지 않고 이 간격을 지켜 다음 차례에 올린다 */
 const SH_FLUSH_GAP_MS = 2500;
+/* 12-29: 로그인 안 해서 못 올린 것을 로그인하자마자 다시 올린다 */
+function shLoggedIn() {
+  if (SH.lastErr !== 'need_login' || !OM_DC.token()) return;
+  SH.lastErr = '';
+  SH.toasted.delete('need_login');
+  shSchedule(300);
+}
 function shSchedule(ms) {
   clearTimeout(shTimer);
   SH.pendT = true;
@@ -604,7 +612,7 @@ async function shFlush() {
           const c = shErr(e);
           if (c === 'unavailable' || c === 'resource_exhausted') retry = true;
           else {
-            SH.bad.set(p, j);
+            if (c !== 'need_login') SH.bad.set(p, j); /* 로그인하면 다시 올린다 */
             hard++;
           }
         }

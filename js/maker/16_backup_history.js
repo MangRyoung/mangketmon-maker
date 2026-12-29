@@ -283,6 +283,8 @@ const fmtAt = t => {
   const d = new Date(t);
   return isNaN(d) ? String(t || '') : d.toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 };
+/* 12-29 망령 「오히려 DB가 관리 더 중요해」: 그 판을 쓴(지운 것이면 지운) 계정 이름 */
+const byWho = who => (who ? ` <span class="muted">· ${esc(who)}</span>` : '');
 const OP_KO = { UPDATE: '고침', DELETE: '삭제', SNAPSHOT: '되돌리기 전' };
 function histSummary(kind, doc) {
   const d = (doc && doc.data) || {};
@@ -307,9 +309,9 @@ function histSummary(kind, doc) {
 async function openHistory(kind, id, label) {
   const path = kind + '/' + id;
   toast('이력을 불러오는 중…');
-  let L;
+  let L, last;
   try {
-    L = await shRpc('mk_history', { doc_path: path, lim: 40 });
+    [L, last] = await Promise.all([shRpc('mk_history', { doc_path: path, lim: 40 }), shRpc('mk_who', { doc_path: path }).catch(() => '')]);
   } catch (e) {
     toast(rpcMsg(e));
     return;
@@ -318,7 +320,7 @@ async function openHistory(kind, id, label) {
   const cur = shWant().get(path);
   const l = openModal(
     `<div class="mhead"><h2>이력 — ${esc(label)}</h2><span class="small muted">${L.length}판 · 30일 보관 · 5분 안에 거듭 고친 것은 한 판으로 남습니다</span><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
- <div class="mbody">${cur ? `<div class="hrow now"><b>지금</b><span class="small muted">${esc(histSummary(kind, cur))}</span></div>` : ''}${L.length ? L.map(h => `<div class="hrow"><span class="small"><b>${esc(fmtAt(h.at))}</b> <span class="muted">${esc(OP_KO[h.op] || h.op)}</span></span><span class="small muted" style="flex:1;min-width:0">${esc(histSummary(kind, h.data))}</span><button type="button" class="btn xs" data-hid="${esc(h.hid)}">이 판으로 되돌리기</button></div>`).join('') : '<div class="empty">남은 옛 판이 없습니다</div>'}</div>`,
+ <div class="mbody">${cur ? `<div class="hrow now"><b>지금</b>${byWho(last)}<span class="small muted">${esc(histSummary(kind, cur))}</span></div>` : ''}${L.length ? L.map(h => `<div class="hrow"><span class="small"><b>${esc(fmtAt(h.at))}</b> <span class="muted">${esc(OP_KO[h.op] || h.op)}</span>${byWho(h.who)}</span><span class="small muted" style="flex:1;min-width:0">${esc(histSummary(kind, h.data))}</span><button type="button" class="btn xs" data-hid="${esc(h.hid)}">이 판으로 되돌리기</button></div>`).join('') : '<div class="empty">남은 옛 판이 없습니다</div>'}</div>`,
     { wide: true }
   );
   l.addEventListener('click', async e => {
@@ -386,7 +388,7 @@ async function openDeleted() {
     return d ? `${(d.data && d.data.data && d.data.data.name) || '이름 없음'} (지워짐)` : '(트레이너 없음)';
   };
   const row = (kind, x, extra) =>
-    `<div class="hrow"><span class="small"><b>${esc(fmtAt(x.at))}</b></span><span class="small" style="flex:1;min-width:0"><b>${esc(histSummary(kind, x.data).split(' · ')[0])}</b> <span class="muted">${esc(histSummary(kind, x.data).split(' · ').slice(1).join(' · '))}${extra ? ' · ' + esc(extra) : ''}</span></span><button type="button" class="btn xs" data-rs="${kind}" data-id="${esc(x.id)}">되살리기</button></div>`;
+    `<div class="hrow"><span class="small"><b>${esc(fmtAt(x.at))}</b>${byWho(x.who)}</span><span class="small" style="flex:1;min-width:0"><b>${esc(histSummary(kind, x.data).split(' · ')[0])}</b> <span class="muted">${esc(histSummary(kind, x.data).split(' · ').slice(1).join(' · '))}${extra ? ' · ' + esc(extra) : ''}</span></span><button type="button" class="btn xs" data-rs="${kind}" data-id="${esc(x.id)}">되살리기</button></div>`;
   const l = openModal(
     `<div class="mhead"><h2>최근 지운 것</h2><span class="small muted">30일 안에 지운 문서 · 트레이너 ${T.length} · 포켓몬 ${P.length} · 폴더 ${F.length}</span><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
  <div class="mbody">${T.length ? `<h3 class="small" style="margin:0 0 4px">트레이너 <span class="muted">(같이 지운 포켓몬도 함께 되살린다)</span></h3>${T.map(x => row('trainers', x, `지운 포켓몬 ${((x.data && x.data.data && x.data.data.pids) || []).filter(id => pById.has(id)).length}체 함께`)).join('')}` : ''}

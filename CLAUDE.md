@@ -37,3 +37,4 @@
 - **스탠딩 순서 · 복장**(`js/stands.js` `OM_STANDS` · `css/stands.css` · 12-27): 제작기 · 세션 노트 · 웹툴이 이 파일 한 벌을 같이 부른다. 고치면 제작기 `index.html` · 세션 노트 `index.html` · 웹툴 `index.html` · `inbox.html` 의 `stands.…?v=` 를 같이 올린다. 스탠딩 한 칸의 `outfit`(복장 이름 · 인물마다 자유) · `no`(순서를 바꿔도 안 변하는 번호 — 웹툴 채팅 줄의 `sx`)는 목록을 옮겨 적을 때 `OM_STANDS.extra(s)` 로 꼭 같이 옮긴다. 새 그림을 넣는 코드는 `OM_STANDS.put` 을 거친다.
 - **로그 정리기는 세션 노트 저장소로 옮겼다(2026-12-06)** — `mangketmon-notes/logtool/` 에서 고친다. 이 저장소의 `logtool/index.html` · `apitest.html` 은 예전 링크를 새 주소로 넘기는 판일 뿐이다(지우지 않는다).
 - `js/fx/readymade.js` · `js/fx/states.js` · `data/` 는 데이터라 정렬하지 않는다. `js/config.js` 도 손대지 않는다.
+- 로그인 · 저장 잠금(12-29 망령 「디코 인증으로 바꿔서 관리하지?」 · 「DB가 관리 더 중요해」): 웹툴의 `js/dcauth.js`(`OM_DC`) 한 벌을 불러 쓴다. 공유 DB `docs` 에 쓰는 요청은 꼭 `OM_DC.fetch` 를 거친다(로그인 표를 붙인다). 서명은 로그인하면 계정에 붙은 것(`OM_DC.makerSign`)을 쓴다. 이력의 이름은 DB 함수 `mk_who` · `mk_history` 가 준다.

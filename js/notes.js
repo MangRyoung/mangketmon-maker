@@ -1618,10 +1618,7 @@ window.MKM_NOTES = (() => {
         if (!x) return;
         if (!x.title && !x.body) return toast('제목이나 내용을 적어 주세요');
         const id = editing === 'new' ? 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) : editing;
-        let by = '';
-        try {
-          by = JSON.parse(localStorage.getItem('mkm_me') || '{}').name || '';
-        } catch (err) {}
+        const by = ME.name;
         editing = null;
         if (await put(id, Object.assign(x, { by, at: Date.now() }))) toast('업뎃 노트를 저장했습니다');
       }

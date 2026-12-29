@@ -1,6 +1,6 @@
 /* ── 조각 10_render_char.js — 서명 · 비공개 · 렌더: 캐릭터 ── */
 /* ---------- 내 서명 · 비공개 (화면에서만 숨김: 비밀구가 맞는 브라우저와 GM 만 본다) ---------- */
-const ME = { name: '', hash: '', gm: false };
+const ME = { name: '', hash: '', gm: false, acct: false };
 async function sha256hex(s) {
   if (window.crypto && crypto.subtle) {
     const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
@@ -16,23 +16,37 @@ async function sha256hex(s) {
   return (h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0')).repeat(4);
 }
 const meHash = async secret => (await sha256hex('mkm:' + String(secret || ''))).slice(0, 24);
-async function meLoad() {
-  let o = null;
+function meLocal() {
   try {
-    o = JSON.parse(lsGet('mkm_me') || 'null');
-  } catch (e) {}
-  if (o && o.secret) {
-    ME.name = String(o.name || '');
-    ME.hash = await meHash(o.secret);
-    const gh = (window.MKM_CONFIG && MKM_CONFIG.gmHash) || '';
-    ME.gm = !!(gh && ME.hash === gh);
-  } else {
-    ME.name = '';
-    ME.hash = '';
-    ME.gm = false;
+    return JSON.parse(lsGet('mkm_me') || 'null') || {};
+  } catch (e) {
+    return {};
   }
+}
+/* 12-29 망령 「포켓몬 제작기도」(디스코드 로그인): 로그인했으면 계정에 붙은 서명을 쓴다. 처음이면 이 브라우저의 비밀구를 계정에 붙여 주인 표시가 이어진다.
+   기억해 둔 것으로 먼저 그리고, 서버에 물어 달라졌을 때만 다시 그린다 */
+async function meLoad() {
+  const o = meLocal();
+  const kept = window.OM_DC && OM_DC.signNow('mkm');
+  meSet(kept || { name: String(o.name || ''), hash: o.secret ? await meHash(o.secret) : '' }, !!kept);
+  const got = window.OM_DC && (await OM_DC.sign('mkm', o.secret, o.name));
+  if (got && (got.hash !== ME.hash || got.name !== ME.name || !ME.acct)) meSet(got, true);
+}
+function meSet(sign, acct) {
+  const gh = (window.MKM_CONFIG && MKM_CONFIG.gmHash) || '';
+  ME.name = sign.hash ? sign.name : '';
+  ME.hash = sign.hash;
+  ME.gm = !!(gh && ME.hash === gh);
+  ME.acct = acct;
   renderMe();
   if (S.ui.tab) refreshAll();
+}
+if (window.OM_DC) {
+  OM_DC.onChange(() => {
+    if ($('#me-dc')) closeModal();
+    meLoad();
+    shLoggedIn();
+  });
 }
 function renderMe() {
   const b = $('#mebtn');
@@ -180,24 +194,26 @@ function openCo(o) {
   });
 }
 function openMe() {
-  let o = null;
-  try {
-    o = JSON.parse(lsGet('mkm_me') || 'null');
-  } catch (e) {}
-  o = o || {};
+  const o = meLocal();
   const l = openModal(`<div class="mhead"><h2>내 서명</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
- <div class="mbody"><p class="small muted" style="margin:0 0 8px">비공개로 둔 폴더·트레이너는 같은 비밀구를 적은 브라우저와 GM 에게만 보입니다. 이름은 표시용, 비밀구가 열쇠입니다. 다른 기기에서도 같은 비밀구를 적으면 내 것이 보입니다. (화면에서만 숨기는 방식이라 DB 자체가 비밀이 되지는 않습니다)</p>
-  <label class="lbl" for="me-name">이름<input id="me-name" value="${esc(o.name || '')}" maxlength="24" placeholder="표시 이름"></label>
-  <label class="lbl" for="me-secret" style="margin-top:8px">비밀구<input id="me-secret" type="password" value="${esc(o.secret || '')}" maxlength="64" placeholder="나만 아는 문장" autocomplete="off"></label>
+ <div class="mbody"><div id="me-dc" hidden></div><p class="small muted" style="margin:0 0 8px">${
+   ME.acct
+     ? '이 서명은 로그인한 계정에 붙어 있어서 어느 기기에서든 그대로입니다. 비밀구는 예전에 쓰던 다른 서명으로 바꿔 붙일 때만 적으면 됩니다. 비공개로 둔 폴더·트레이너는 나와 GM 에게만 보입니다.'
+     : '비공개로 둔 폴더·트레이너는 같은 비밀구를 적은 브라우저와 GM 에게만 보입니다. 이름은 표시용, 비밀구가 열쇠입니다. 다른 기기에서도 같은 비밀구를 적으면 내 것이 보입니다.'
+ } (화면에서만 숨기는 방식이라 DB 자체가 비밀이 되지는 않습니다)</p>
+  <label class="lbl" for="me-name">이름<input id="me-name" value="${esc(ME.name || o.name || '')}" maxlength="24" placeholder="표시 이름"></label>
+  <label class="lbl" for="me-secret" style="margin-top:8px">비밀구<input id="me-secret" type="password" value="${esc(ME.acct ? '' : o.secret || '')}" maxlength="64" placeholder="${ME.acct ? '바꿔 붙일 때만' : '나만 아는 문장'}" autocomplete="off"></label>
   <p class="small" style="margin:10px 0 0"><button type="button" class="btn sm" id="me-fhide">🙈 보이는 폴더 고르기</button> <span class="faint">나와 상관없는 폴더를 이 브라우저에서 숨깁니다${FHIDE.count() ? ` (지금 ${FHIDE.count()}개 숨김)` : ''}</span></p>
   <p class="small faint" style="margin:8px 0 0">GM 은 config.js 의 gmHash 와 비밀구가 맞으면 전부 봅니다. <button type="button" class="btn sm" id="me-gmhash" title="비공개 폴더의 「🤝 같이 보는 사람」에 넣을 내 서명 코드 — 폴더 주인에게 보내 주세요">내 서명 코드 보기</button> <span class="mono small" id="me-gmout"></span></p></div>
- <div class="mfoot"><button class="btn ghost" data-x="clear">서명 지우기</button><span class="sp"></span><button class="btn pri" data-x="ok">저장</button></div>`);
+ <div class="mfoot">${ME.acct ? '' : '<button class="btn ghost" data-x="clear">서명 지우기</button>'}<span class="sp"></span><button class="btn pri" data-x="ok">저장</button></div>`);
   $('#me-fhide', l).onclick = () => {
     closeModal();
     openFHide();
   };
+  if (window.OM_DC) OM_DC.strip($('#me-dc', l), { tab: true });
   $('#me-gmhash', l).onclick = async () => {
-    $('#me-gmout', l).textContent = await meHash($('#me-secret', l).value);
+    const secret = $('#me-secret', l).value;
+    $('#me-gmout', l).textContent = ME.acct && !secret ? ME.hash : await meHash(secret);
   };
   l.addEventListener('click', async e => {
     const x = e.target.closest('[data-x]');
@@ -206,11 +222,12 @@ function openMe() {
     if (v === 'ok') {
       const name = $('#me-name', l).value.trim(),
         secret = $('#me-secret', l).value;
-      if (!secret) {
+      if (!secret && !ME.acct) {
         toast('비밀구를 적어 주세요');
         return;
       }
-      lsSet('mkm_me', JSON.stringify({ name, secret }));
+      if (ME.acct) await OM_DC.sign('mkm', secret, name, true);
+      if (secret) lsSet('mkm_me', JSON.stringify({ name, secret }));
       closeModal();
       await meLoad();
       toast(ME.gm ? 'GM 으로 서명했습니다' : '서명을 저장했습니다');
