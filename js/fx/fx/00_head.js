@@ -352,6 +352,32 @@ window.OM_FX = (() => {
     return words.shift();
   }
   const typesOf = m => (m.teraActive && m.teraEn && m.teraEn !== '-' ? [m.teraEn] : (m.types || []).filter(t => t && t !== '-'));
+  /* 12-29 망령 「타입추가 특성 자동발동하게」: 바뀐 타입을 되돌리는 길은 이 둘뿐 — typesBack 은 원래 타입으로(한글 타입 · 기한까지 같이),
+     typesUndo 는 마지막에 바꾼 것만(「2턴 타입 변경」이 끝나면 그 전에 특성이 더해 둔 타입은 남는다) */
+  function typesBack(m) {
+    for (const k of ['typesBy', 'typeUntil', 'typesPrev']) delete m[k];
+    if (!m.typesOrig) return false;
+    m.types = m.typesOrig;
+    delete m.typesOrig;
+    m.typesKo = m.types.map(t => TYPE_KO[t] || t);
+    return true;
+  }
+  function typesUndo(m) {
+    const prev = m.typesPrev;
+    if (!prev || !m.typesOrig) return typesBack(m);
+    m.types = prev.types;
+    m.typesBy = prev.by;
+    m.typesKo = m.types.map(t => TYPE_KO[t] || t);
+    delete m.typesPrev;
+    delete m.typeUntil;
+    return true;
+  }
+  /* 기한이 있는 타입 변경을 걸기 전에 지금 모습을 적어 둔다. 기한이 없는 변경은 적어 둔 것을 지운다 */
+  function typesKeep(m, turns) {
+    if (turns > 0 && m.typesOrig && m.typeUntil != null) return;
+    delete m.typesPrev;
+    if (turns > 0 && m.typesOrig) m.typesPrev = { types: m.types.slice(), by: m.typesBy };
+  }
   const frac = (base, v) => {
     v = String(v || '').trim();
     const m = v.match(/^(\d+)\s*\/\s*(\d+)$/);

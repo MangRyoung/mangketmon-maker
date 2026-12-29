@@ -216,11 +216,8 @@
         }
       } else if (h.iu && m && m.fx && m.fx.ignoreUp && m.fx.ignoreUp.name === h.iu) m.fx.ignoreUp = null;
       else if (h.fl && m && m.fx) m.fx.float = null;
-      else if (h.ty && m && m.typesOrig) {
-        m.types = m.typesOrig;
-        delete m.typesOrig;
-        delete m.typesBy;
-      } else if (h.ab && m) resetAb(m);
+      else if (h.ty && m) typesBack(m);
+      else if (h.ab && m) resetAb(m);
       else if (h.ro && m && m.fx) m.fx.roles = (m.fx.roles || []).filter(r => !h.ro.includes(r));
       else if (h.fld) {
         const f = field(b);

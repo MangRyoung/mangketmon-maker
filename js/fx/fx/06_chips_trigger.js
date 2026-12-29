@@ -217,10 +217,12 @@
       F.rolesBy = '';
       n++;
     }
+    if (m.typesPrev && m.typesPrev.by === name) {
+      delete m.typesPrev;
+      n++;
+    }
     if (m.typesOrig && m.typesBy === name) {
-      m.types = m.typesOrig;
-      delete m.typesOrig;
-      delete m.typesBy;
+      typesUndo(m);
       n++;
     }
     if (m.abilityOrig != null && m.abilityBy === name) {
@@ -307,10 +309,7 @@
       return true;
     }
     if (kind === 'types') {
-      if (m.typesOrig) {
-        m.types = m.typesOrig;
-        delete m.typesOrig;
-      }
+      typesUndo(m);
       return true;
     }
     if (kind === 'ability') {
@@ -373,10 +372,7 @@
     F.ignoreUp = null;
     F.float = null;
     F.roles = [];
-    if (m.typesOrig) {
-      m.types = m.typesOrig;
-      delete m.typesOrig;
-    }
+    typesBack(m);
     resetAb(m);
     if (m.flags) {
       delete m.flags.pursuit;
@@ -384,7 +380,6 @@
       delete m.flags.pursuitImmune;
       delete m.flags.pursuitImmuneBy;
     }
-    if (m.typesBy) delete m.typesBy;
     if (m.abilityBy) delete m.abilityBy;
     F.rolesBy = '';
   }

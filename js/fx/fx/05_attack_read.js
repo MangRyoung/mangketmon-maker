@@ -2012,13 +2012,7 @@
       const m = b.mons[id];
       /* 11-03 21:01 망령 「타입변경 · 특성변경 턴제 지정」: 「타입 변경 물 2턴」 · 「특성 변경 ○○ 2턴」 — 그 턴 종료 때 원래대로 */
       if (m.typeUntil != null && t >= +m.typeUntil) {
-        if (m.typesOrig) {
-          m.types = m.typesOrig;
-          delete m.typesOrig;
-          delete m.typesBy;
-          m.typesKo = m.types.map(t => TYPE_KO[t] || t);
-        }
-        delete m.typeUntil;
+        typesUndo(m);
         L.push(`${m.name} 타입 원래대로 (지속 끝)`);
       }
       if (m.abUntil != null && t >= +m.abUntil) {

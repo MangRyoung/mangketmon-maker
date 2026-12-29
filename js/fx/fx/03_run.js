@@ -1433,12 +1433,7 @@
           const ts = await targets(b, self, op.tgt || 'self', ctx);
           for (const m of ts) {
             if (op.mode === 'reset') {
-              if (m.typesOrig) {
-                m.types = m.typesOrig;
-                delete m.typesOrig;
-              }
-              m.typesKo = m.types.map(t => TYPE_KO[t] || t);
-              delete m.typeUntil;
+              typesBack(m);
               L.push(`${m.name} 타입 원래대로`);
               continue;
             }
@@ -1457,7 +1452,8 @@
               L.push(`${m.name} 「테라스탈」 상태라 타입이 바뀌지 않는다`);
               continue;
             }
-            /* 11-02 망령 (상태 「테라스탈」: 다른 효과로 타입이 바뀌지 않는다) */ m.typesOrig = m.typesOrig || m.types.slice();
+            /* 11-02 망령 (상태 「테라스탈」: 다른 효과로 타입이 바뀌지 않는다) */ typesKeep(m, op.turns);
+            m.typesOrig = m.typesOrig || m.types.slice();
             m.typesBy = name;
             const add = (op.types || []).map(t => KO_TYPE[t] || t);
             if (op.mode === 'set') m.types = add;
