@@ -1659,6 +1659,12 @@
       return null;
     }
   }
+  /* 12-29 망령 「병법술이 아군 전체기에 터지는 이슈가 있군요」: 「기술자체」 완화는 「상대의 「전체기」」 — 자기 편이 내보낸 기술에 휘말린 것이면 가진 포켓몬 자신에게도 안 건다 */
+  function allyMoveSkip(e, atk, def) {
+    if (!e.fm || !atk) return false;
+    const b = RUNB || (((window.OM_APP || {}).ST || {}).state || {}).battle || {};
+    return teamOf(b, atk) === teamOf(b, def);
+  }
   function attackMods(atk, def, q) {
     const out = { boost: 1, guard: 1, cg: 0, cr: 0, cx: '', names: [] };
     const HOI = hoIgnOf(atk, def, q);
@@ -1722,6 +1728,7 @@
       .trim();
     for (const e of liveMods(def)) {
       if (e.kind !== 'guard') continue;
+      if (allyMoveSkip(e, atk, def)) continue;
       if (e.hf && !(def.hp && +def.hp.cur >= +def.hp.max)) continue;
       /* 11-03: 「HP : 가득」일 때만 (익스펜션 : 드래곤 · 멀티스케일 꼴) */ if (MOLD && defAb && e.name === defAb) {
         out.names.push({ key: '_mold', who: atk.id, txt: `${atk.name} 특성 무시 — ${def.name} 「${defAb}」 완화 무시` });
