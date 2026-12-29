@@ -10206,7 +10206,7 @@ function openPotBuilder(t, p, onPick, excl, preset) {
 
 /* ── 조각 10_render_char.js — 서명 · 비공개 · 렌더: 캐릭터 ── */
 /* ---------- 내 서명 · 비공개 (화면에서만 숨김: 비밀구가 맞는 브라우저와 GM 만 본다) ---------- */
-const ME = { name: '', hash: '', gm: false };
+const ME = { name: '', hash: '', gm: false, acct: false };
 async function sha256hex(s) {
   if (window.crypto && crypto.subtle) {
     const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
@@ -10222,23 +10222,37 @@ async function sha256hex(s) {
   return (h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0')).repeat(4);
 }
 const meHash = async secret => (await sha256hex('mkm:' + String(secret || ''))).slice(0, 24);
-async function meLoad() {
-  let o = null;
+function meLocal() {
   try {
-    o = JSON.parse(lsGet('mkm_me') || 'null');
-  } catch (e) {}
-  if (o && o.secret) {
-    ME.name = String(o.name || '');
-    ME.hash = await meHash(o.secret);
-    const gh = (window.MKM_CONFIG && MKM_CONFIG.gmHash) || '';
-    ME.gm = !!(gh && ME.hash === gh);
-  } else {
-    ME.name = '';
-    ME.hash = '';
-    ME.gm = false;
+    return JSON.parse(lsGet('mkm_me') || 'null') || {};
+  } catch (e) {
+    return {};
   }
+}
+/* 12-29 망령 「포켓몬 제작기도」(디스코드 로그인): 로그인했으면 계정에 붙은 서명을 쓴다. 처음이면 이 브라우저의 비밀구를 계정에 붙여 주인 표시가 이어진다.
+   기억해 둔 것으로 먼저 그리고, 서버에 물어 달라졌을 때만 다시 그린다 */
+async function meLoad() {
+  const o = meLocal();
+  const kept = window.OM_DC && OM_DC.signNow('mkm');
+  meSet(kept || { name: String(o.name || ''), hash: o.secret ? await meHash(o.secret) : '' }, !!kept);
+  const got = window.OM_DC && (await OM_DC.sign('mkm', o.secret, o.name));
+  if (got && (got.hash !== ME.hash || got.name !== ME.name || !ME.acct)) meSet(got, true);
+}
+function meSet(sign, acct) {
+  const gh = (window.MKM_CONFIG && MKM_CONFIG.gmHash) || '';
+  ME.name = sign.hash ? sign.name : '';
+  ME.hash = sign.hash;
+  ME.gm = !!(gh && ME.hash === gh);
+  ME.acct = acct;
   renderMe();
   if (S.ui.tab) refreshAll();
+}
+if (window.OM_DC) {
+  OM_DC.onChange(() => {
+    if ($('#me-dc')) closeModal();
+    meLoad();
+    shLoggedIn();
+  });
 }
 function renderMe() {
   const b = $('#mebtn');
@@ -10386,24 +10400,26 @@ function openCo(o) {
   });
 }
 function openMe() {
-  let o = null;
-  try {
-    o = JSON.parse(lsGet('mkm_me') || 'null');
-  } catch (e) {}
-  o = o || {};
+  const o = meLocal();
   const l = openModal(`<div class="mhead"><h2>내 서명</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
- <div class="mbody"><p class="small muted" style="margin:0 0 8px">비공개로 둔 폴더·트레이너는 같은 비밀구를 적은 브라우저와 GM 에게만 보입니다. 이름은 표시용, 비밀구가 열쇠입니다. 다른 기기에서도 같은 비밀구를 적으면 내 것이 보입니다. (화면에서만 숨기는 방식이라 DB 자체가 비밀이 되지는 않습니다)</p>
-  <label class="lbl" for="me-name">이름<input id="me-name" value="${esc(o.name || '')}" maxlength="24" placeholder="표시 이름"></label>
-  <label class="lbl" for="me-secret" style="margin-top:8px">비밀구<input id="me-secret" type="password" value="${esc(o.secret || '')}" maxlength="64" placeholder="나만 아는 문장" autocomplete="off"></label>
+ <div class="mbody"><div id="me-dc" hidden></div><p class="small muted" style="margin:0 0 8px">${
+   ME.acct
+     ? '이 서명은 로그인한 계정에 붙어 있어서 어느 기기에서든 그대로입니다. 비밀구는 예전에 쓰던 다른 서명으로 바꿔 붙일 때만 적으면 됩니다. 비공개로 둔 폴더·트레이너는 나와 GM 에게만 보입니다.'
+     : '비공개로 둔 폴더·트레이너는 같은 비밀구를 적은 브라우저와 GM 에게만 보입니다. 이름은 표시용, 비밀구가 열쇠입니다. 다른 기기에서도 같은 비밀구를 적으면 내 것이 보입니다.'
+ } (화면에서만 숨기는 방식이라 DB 자체가 비밀이 되지는 않습니다)</p>
+  <label class="lbl" for="me-name">이름<input id="me-name" value="${esc(ME.name || o.name || '')}" maxlength="24" placeholder="표시 이름"></label>
+  <label class="lbl" for="me-secret" style="margin-top:8px">비밀구<input id="me-secret" type="password" value="${esc(ME.acct ? '' : o.secret || '')}" maxlength="64" placeholder="${ME.acct ? '바꿔 붙일 때만' : '나만 아는 문장'}" autocomplete="off"></label>
   <p class="small" style="margin:10px 0 0"><button type="button" class="btn sm" id="me-fhide">🙈 보이는 폴더 고르기</button> <span class="faint">나와 상관없는 폴더를 이 브라우저에서 숨깁니다${FHIDE.count() ? ` (지금 ${FHIDE.count()}개 숨김)` : ''}</span></p>
   <p class="small faint" style="margin:8px 0 0">GM 은 config.js 의 gmHash 와 비밀구가 맞으면 전부 봅니다. <button type="button" class="btn sm" id="me-gmhash" title="비공개 폴더의 「🤝 같이 보는 사람」에 넣을 내 서명 코드 — 폴더 주인에게 보내 주세요">내 서명 코드 보기</button> <span class="mono small" id="me-gmout"></span></p></div>
- <div class="mfoot"><button class="btn ghost" data-x="clear">서명 지우기</button><span class="sp"></span><button class="btn pri" data-x="ok">저장</button></div>`);
+ <div class="mfoot">${ME.acct ? '' : '<button class="btn ghost" data-x="clear">서명 지우기</button>'}<span class="sp"></span><button class="btn pri" data-x="ok">저장</button></div>`);
   $('#me-fhide', l).onclick = () => {
     closeModal();
     openFHide();
   };
+  if (window.OM_DC) OM_DC.strip($('#me-dc', l), { tab: true });
   $('#me-gmhash', l).onclick = async () => {
-    $('#me-gmout', l).textContent = await meHash($('#me-secret', l).value);
+    const secret = $('#me-secret', l).value;
+    $('#me-gmout', l).textContent = ME.acct && !secret ? ME.hash : await meHash(secret);
   };
   l.addEventListener('click', async e => {
     const x = e.target.closest('[data-x]');
@@ -10412,11 +10428,12 @@ function openMe() {
     if (v === 'ok') {
       const name = $('#me-name', l).value.trim(),
         secret = $('#me-secret', l).value;
-      if (!secret) {
+      if (!secret && !ME.acct) {
         toast('비밀구를 적어 주세요');
         return;
       }
-      lsSet('mkm_me', JSON.stringify({ name, secret }));
+      if (ME.acct) await OM_DC.sign('mkm', secret, name, true);
+      if (secret) lsSet('mkm_me', JSON.stringify({ name, secret }));
       closeModal();
       await meLoad();
       toast(ME.gm ? 'GM 으로 서명했습니다' : '서명을 저장했습니다');
@@ -18966,6 +18983,8 @@ const fmtAt = t => {
   const d = new Date(t);
   return isNaN(d) ? String(t || '') : d.toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 };
+/* 12-29 망령 「오히려 DB가 관리 더 중요해」: 그 판을 쓴(지운 것이면 지운) 계정 이름 */
+const byWho = who => (who ? ` <span class="muted">· ${esc(who)}</span>` : '');
 const OP_KO = { UPDATE: '고침', DELETE: '삭제', SNAPSHOT: '되돌리기 전' };
 function histSummary(kind, doc) {
   const d = (doc && doc.data) || {};
@@ -18990,9 +19009,9 @@ function histSummary(kind, doc) {
 async function openHistory(kind, id, label) {
   const path = kind + '/' + id;
   toast('이력을 불러오는 중…');
-  let L;
+  let L, last;
   try {
-    L = await shRpc('mk_history', { doc_path: path, lim: 40 });
+    [L, last] = await Promise.all([shRpc('mk_history', { doc_path: path, lim: 40 }), shRpc('mk_who', { doc_path: path }).catch(() => '')]);
   } catch (e) {
     toast(rpcMsg(e));
     return;
@@ -19001,7 +19020,7 @@ async function openHistory(kind, id, label) {
   const cur = shWant().get(path);
   const l = openModal(
     `<div class="mhead"><h2>이력 — ${esc(label)}</h2><span class="small muted">${L.length}판 · 30일 보관 · 5분 안에 거듭 고친 것은 한 판으로 남습니다</span><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
- <div class="mbody">${cur ? `<div class="hrow now"><b>지금</b><span class="small muted">${esc(histSummary(kind, cur))}</span></div>` : ''}${L.length ? L.map(h => `<div class="hrow"><span class="small"><b>${esc(fmtAt(h.at))}</b> <span class="muted">${esc(OP_KO[h.op] || h.op)}</span></span><span class="small muted" style="flex:1;min-width:0">${esc(histSummary(kind, h.data))}</span><button type="button" class="btn xs" data-hid="${esc(h.hid)}">이 판으로 되돌리기</button></div>`).join('') : '<div class="empty">남은 옛 판이 없습니다</div>'}</div>`,
+ <div class="mbody">${cur ? `<div class="hrow now"><b>지금</b>${byWho(last)}<span class="small muted">${esc(histSummary(kind, cur))}</span></div>` : ''}${L.length ? L.map(h => `<div class="hrow"><span class="small"><b>${esc(fmtAt(h.at))}</b> <span class="muted">${esc(OP_KO[h.op] || h.op)}</span>${byWho(h.who)}</span><span class="small muted" style="flex:1;min-width:0">${esc(histSummary(kind, h.data))}</span><button type="button" class="btn xs" data-hid="${esc(h.hid)}">이 판으로 되돌리기</button></div>`).join('') : '<div class="empty">남은 옛 판이 없습니다</div>'}</div>`,
     { wide: true }
   );
   l.addEventListener('click', async e => {
@@ -19069,7 +19088,7 @@ async function openDeleted() {
     return d ? `${(d.data && d.data.data && d.data.data.name) || '이름 없음'} (지워짐)` : '(트레이너 없음)';
   };
   const row = (kind, x, extra) =>
-    `<div class="hrow"><span class="small"><b>${esc(fmtAt(x.at))}</b></span><span class="small" style="flex:1;min-width:0"><b>${esc(histSummary(kind, x.data).split(' · ')[0])}</b> <span class="muted">${esc(histSummary(kind, x.data).split(' · ').slice(1).join(' · '))}${extra ? ' · ' + esc(extra) : ''}</span></span><button type="button" class="btn xs" data-rs="${kind}" data-id="${esc(x.id)}">되살리기</button></div>`;
+    `<div class="hrow"><span class="small"><b>${esc(fmtAt(x.at))}</b>${byWho(x.who)}</span><span class="small" style="flex:1;min-width:0"><b>${esc(histSummary(kind, x.data).split(' · ')[0])}</b> <span class="muted">${esc(histSummary(kind, x.data).split(' · ').slice(1).join(' · '))}${extra ? ' · ' + esc(extra) : ''}</span></span><button type="button" class="btn xs" data-rs="${kind}" data-id="${esc(x.id)}">되살리기</button></div>`;
   const l = openModal(
     `<div class="mhead"><h2>최근 지운 것</h2><span class="small muted">30일 안에 지운 문서 · 트레이너 ${T.length} · 포켓몬 ${P.length} · 폴더 ${F.length}</span><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
  <div class="mbody">${T.length ? `<h3 class="small" style="margin:0 0 4px">트레이너 <span class="muted">(같이 지운 포켓몬도 함께 되살린다)</span></h3>${T.map(x => row('trainers', x, `지운 포켓몬 ${((x.data && x.data.data && x.data.data.pids) || []).filter(id => pById.has(id)).length}체 함께`)).join('')}` : ''}
@@ -19971,6 +19990,7 @@ const SH_ERR_KO = {
   quota_exceeded: '공유 저장소 용량 초과',
   unavailable: '일시적인 연결 문제',
   revoked: '접근 권한이 바뀜',
+  need_login: '로그인해야 저장됩니다',
   not_granted: '공유 저장소 사용이 허용되지 않음',
   capability_disabled: '공유 저장소를 쓸 수 없는 화면'
 };
@@ -20020,6 +20040,13 @@ let shTimer = null,
   올릴 때마다 그 문서가 같은 종류를 보고 있는 창 수만큼 실시간으로 나간다. 이 브라우저 저장(0.3초)과 닫기 전 올리기 · 「지금 올리기」(flushNow)는 그대로.
   올리는 사이에 또 고친 것(SH.again)도 바로 잇지 않고 이 간격을 지켜 다음 차례에 올린다 */
 const SH_FLUSH_GAP_MS = 2500;
+/* 12-29: 로그인 안 해서 못 올린 것을 로그인하자마자 다시 올린다 */
+function shLoggedIn() {
+  if (SH.lastErr !== 'need_login' || !OM_DC.token()) return;
+  SH.lastErr = '';
+  SH.toasted.delete('need_login');
+  shSchedule(300);
+}
 function shSchedule(ms) {
   clearTimeout(shTimer);
   SH.pendT = true;
@@ -20096,7 +20123,7 @@ async function shFlush() {
           const c = shErr(e);
           if (c === 'unavailable' || c === 'resource_exhausted') retry = true;
           else {
-            SH.bad.set(p, j);
+            if (c !== 'need_login') SH.bad.set(p, j); /* 로그인하면 다시 올린다 */
             hard++;
           }
         }

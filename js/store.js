@@ -15,6 +15,7 @@ window.MKM_STORE = (() => {
     const c = (e && e.code) || '',
       st = e && e.status;
     if (/fetch|network|NetworkError|Load failed|ECONN|timeout/i.test(err.message)) err.code = 'unavailable';
+    else if (c === 'PT401') err.code = 'need_login';
     else if (c === '42501' || c === 'PGRST301' || st === 401 || st === 403) err.code = 'not_granted';
     else if (st === 429) err.code = 'resource_exhausted';
     else if (c === 'PGRST102' || c === '22023' || c === '54000' || st === 413) err.code = 'invalid_argument';
@@ -433,7 +434,11 @@ window.MKM_STORE = (() => {
   async function connect() {
     if (!configured()) return null;
     if (!window.supabase || !supabase.createClient) throw new Error('supabase-js를 불러오지 못했습니다');
-    const client = supabase.createClient(cfg().supabaseUrl, cfg().supabaseKey, { realtime: { params: { eventsPerSecond: 20 } } });
+    /* 12-29 망령 「오히려 DB가 관리 더 중요해」: 저장 요청에 로그인 표를 붙인다 — docs 는 로그인한 계정만 고칠 수 있다(웹툴 js/dcauth.js) */
+    const client = supabase.createClient(cfg().supabaseUrl, cfg().supabaseKey, {
+      realtime: { params: { eventsPerSecond: 20 } },
+      global: window.OM_DC ? { fetch: window.OM_DC.fetch } : {}
+    });
     return makeDB(client);
   }
   return { connect, configured, makeDB, mapErr };
