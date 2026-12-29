@@ -19990,7 +19990,7 @@ const SH_ERR_KO = {
   quota_exceeded: '공유 저장소 용량 초과',
   unavailable: '일시적인 연결 문제',
   revoked: '접근 권한이 바뀜',
-  need_login: '로그인해야 저장됩니다',
+  need_login: '로그인하고 승인을 받은 계정만 저장됩니다',
   not_granted: '공유 저장소 사용이 허용되지 않음',
   capability_disabled: '공유 저장소를 쓸 수 없는 화면'
 };

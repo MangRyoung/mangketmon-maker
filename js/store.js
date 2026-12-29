@@ -15,7 +15,7 @@ window.MKM_STORE = (() => {
     const c = (e && e.code) || '',
       st = e && e.status;
     if (/fetch|network|NetworkError|Load failed|ECONN|timeout/i.test(err.message)) err.code = 'unavailable';
-    else if (c === 'PT401') err.code = 'need_login';
+    else if (c === 'PT401' || c === 'PT403') err.code = 'need_login';
     else if (c === '42501' || c === 'PGRST301' || st === 401 || st === 403) err.code = 'not_granted';
     else if (st === 429) err.code = 'resource_exhausted';
     else if (c === 'PGRST102' || c === '22023' || c === '54000' || st === 413) err.code = 'invalid_argument';
