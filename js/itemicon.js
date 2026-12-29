@@ -32,7 +32,7 @@
   function html(name, cls) {
     const src = url(name);
     if (!src) return '';
-    return '<img class="iico' + (cls ? ' ' + cls : '') + '" src="' + src + '" alt="" loading="lazy" crossorigin="anonymous" onerror="this.remove()">';
+    return '<img class="iico' + (cls ? ' ' + cls : '') + '" src="' + src + '" alt="" loading="lazy" crossorigin="anonymous">';
   }
 
   function addStyle() {
@@ -45,7 +45,14 @@
     document.head.appendChild(st);
   }
 
+  /* 그림을 못 받으면 그 칸만 치운다. 줄 안 onerror= 는 도구들의 보안 설정(CSP)이 막으므로 문서에서 한 번에 듣는다(12-29) */
+  function dropBroken() {
+    if (typeof document === 'undefined') return;
+    document.addEventListener('error', e => e.target.classList && e.target.classList.contains('iico') && e.target.remove(), true);
+  }
+
   addStyle();
+  dropBroken();
   const api = { url, html, keyOf };
   if (typeof window !== 'undefined') window.MK_ITEMICON = api;
   if (typeof module !== 'undefined') module.exports = api;
