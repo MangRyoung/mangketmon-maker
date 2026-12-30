@@ -2081,7 +2081,8 @@ $('#v-char').addEventListener('click', async e => {
     case 'delFormPot': {
       const f = (FO.forms || [])[+b.dataset.k];
       if (!f) break;
-      f.pots.splice(+b.dataset.x, 1);
+      const [gone] = f.pots.splice(+b.dataset.x, 1);
+      autoForget(P, gone && gone.name);
       rf();
       break;
     }
@@ -2355,15 +2356,18 @@ $('#v-char').addEventListener('click', async e => {
     case 'potDel':
       e.stopPropagation();
       if (String(k)[0] === 'x') {
-        P.exclX.splice(+String(k).slice(1), 1);
+        const [gone] = P.exclX.splice(+String(k).slice(1), 1);
+        autoForget(P, gone && gone.name);
         rf();
         break;
       }
       {
         const x = +k;
+        const was = P.pots[x];
         P.pots[x] = '';
         P.potEff[x] = '';
         P.potKind[x] = '';
+        autoForget(P, was);
         rf();
       }
       break;

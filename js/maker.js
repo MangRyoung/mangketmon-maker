@@ -7544,6 +7544,7 @@ function openOwnItem(P, name, done) {
         const T = tuneOf(P);
         if (T.itemName && T.itemName === P.item && P.item !== nm) T.itemName = nm;
       }
+      autoMove(P, P.item, nm);
       P.item = nm;
       P.itemOwn = {
         name: nm,
@@ -7565,6 +7566,7 @@ function renameRefs(kind, a, b) {
   for (const t of S.trainers) {
     if (kind === 'points') t.pts = t.pts.map(x => (x === a ? (n++, b) : x));
     for (const p of t.pokemon) {
+      const before = n;
       if (kind === 'moves')
         p.moves.forEach(m => {
           if (m.name === a) {
@@ -7587,6 +7589,7 @@ function renameRefs(kind, a, b) {
             n++;
           }
         });
+      if (n > before && kind !== 'moves') autoMove(p, a, b);
     }
   }
   return n;
@@ -8103,6 +8106,7 @@ function openPotEditor(t, p, slot) {
       if (key && dsl) p.auto[key] = dsl;
       else if (key) delete p.auto[key];
     }
+    if (!isU && p) autoForget(p, cur.name);
     save();
     refreshTrainer(t);
   };
@@ -12246,9 +12250,11 @@ function openPokeCard(t, p) {
     if (k === 'potdel') {
       const x = +v;
       if (!(await ask(`포텐셜 「${esc(p.pots[x] || '')}」을(를) 뺄까요?`, '빼기'))) return;
+      const was = p.pots[x];
       p.pots[x] = '';
       p.potEff[x] = '';
       p.potKind[x] = '';
+      autoForget(p, was);
       return done();
     }
     if (k === 'exadd') {
@@ -13632,9 +13638,25 @@ const TUNE_AUTO_LAB = {
   none: '구문 없음'
 };
 /* 구문 이름이 지금 시트의 어느 칸과도 안 맞는 것 (포텐셜 이름을 바꾼 뒤 남은 옛 구문) */
-function tuneStale(p) {
-  const C = tuneCands(p);
-  return Object.keys(p.auto || {}).filter(k => String(p.auto[k] || '').trim() && !C.some(c => FXK(c.name) === FXK(k)));
+function tuneStale(p, t = trOfPoke(p)) {
+  const used = new Set([...tuneCands(p).map(c => c.name), ...tuneShared(t)].map(FXK));
+  return Object.keys(p.auto || {}).filter(k => String(p.auto[k] || '').trim() && !used.has(FXK(k)));
+}
+/* 트레이너 고유 포텐셜 · 공유 폼의 이름: 거기에 구문이 없으면 웹툴이 포켓몬의 구문을 대신 읽으므로 남은 것으로 세지 않는다 */
+function tuneShared(t) {
+  if (!t) return [];
+  const forms = (t.sforms || []).flatMap(f =>
+    f ? [f.ability, ...(f.pots || []).map(x => x && x.name), ...(f.exs || []).map(x => x && x.name)] : []
+  );
+  return [...(t.unique || []).map(u => u && u.name), ...forms];
+}
+/* 12-30 망령 「수정하거나 삭제한 포텐셜들이나 이미지가 데이터론 쌓여있는 경우가 종종 있었던거 같은데?」:
+   칸에서 이름을 바꾸거나 뺐으면 옛 이름의 구문도 같이 지운다. 같은 이름이 다른 칸 · 폼에 남아 있으면 그대로 둔다 */
+function autoForget(p, name) {
+  if (!p || !name) return;
+  tuneStale(p)
+    .filter(k => FXK(k) === FXK(name))
+    .forEach(k => delete p.auto[k]);
 }
 function tuneAutoRow(c, s, D) {
   const N = `${D} data-name="${esc(FXK(c.name))}"`;
@@ -13769,13 +13791,16 @@ function ownFieldEdit(el, done) {
   if (done) setTimeout(() => refreshTrainer(t), 250);
 }
 /* 이름을 바꾸면 그 이름으로 걸어 둔 자동화 구문도 따라간다 */
+function autoMove(p, from, to) {
+  const old = FXK(from),
+    now = FXK(to);
+  if (!now || old === now || !p.auto || !p.auto[old]) return;
+  if (!p.auto[now]) p.auto[now] = p.auto[old];
+  delete p.auto[old];
+}
 function ownRename(P, x, name) {
-  const old = FXK(x.item);
+  autoMove(P, x.item, name);
   x.item = x.itemOwn.name = name;
-  if (P.auto && P.auto[old] && old !== FXK(name)) {
-    P.auto[FXK(name)] = P.auto[old];
-    delete P.auto[old];
-  }
 }
 /* 지금 소지품(DB)을 이 포켓몬만의 오리지널로 옮겨 적는다. 소지품 구문으로 못 옮기는 레디메이드는 자동화 구문으로 */
 function ownFromDb(P, k) {
@@ -16191,7 +16216,8 @@ $('#v-char').addEventListener('click', async e => {
     case 'delFormPot': {
       const f = (FO.forms || [])[+b.dataset.k];
       if (!f) break;
-      f.pots.splice(+b.dataset.x, 1);
+      const [gone] = f.pots.splice(+b.dataset.x, 1);
+      autoForget(P, gone && gone.name);
       rf();
       break;
     }
@@ -16465,15 +16491,18 @@ $('#v-char').addEventListener('click', async e => {
     case 'potDel':
       e.stopPropagation();
       if (String(k)[0] === 'x') {
-        P.exclX.splice(+String(k).slice(1), 1);
+        const [gone] = P.exclX.splice(+String(k).slice(1), 1);
+        autoForget(P, gone && gone.name);
         rf();
         break;
       }
       {
         const x = +k;
+        const was = P.pots[x];
         P.pots[x] = '';
         P.potEff[x] = '';
         P.potKind[x] = '';
+        autoForget(P, was);
         rf();
       }
       break;
@@ -18958,14 +18987,18 @@ function chooseMode(o) {
     });
   });
 }
+/* 「파일 ▾」 메뉴의 단추 → 하는 일 */
+const FILE_ACTS = {
+  bakOut: () => saveFile('망켓몬_제작기_백업.json', JSON.stringify(backupObj())),
+  xlsxOut: () => exportXlsx(),
+  deleted: () => openDeleted(),
+  images: () => openImages(),
+  tidyFx: () => openTidyFx()
+};
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-act="bakOut"],[data-act="xlsxOut"],[data-act="deleted"]');
-  if (!b) return;
-  b.dataset.act === 'bakOut'
-    ? saveFile('망켓몬_제작기_백업.json', JSON.stringify(backupObj()))
-    : b.dataset.act === 'deleted'
-      ? openDeleted()
-      : exportXlsx();
+  const b = e.target.closest('#tools [data-act]');
+  const go = b && FILE_ACTS[b.dataset.act];
+  if (go) go();
 });
 /* ---------- 11-03 변경 이력 · 최근 지운 것 (supabase/patch_2026-11-03_제작기.sql 의 보안 정의자 RPC) ---------- */
 const RPC_HINT = '공유 DB 에 패치 SQL(supabase/patch_2026-11-03_제작기.sql)을 실행해야 쓸 수 있는 기능입니다';
@@ -21191,6 +21224,144 @@ window.addEventListener('message', async e => {
     e.source.postMessage({ mkm: 'flushed', ok, ro: SH.on && SH.ready && !SH.canWrite }, '*');
   } catch (_) {}
 });
+/* ── 조각 18_tidy.js — 쌓인 것 정리: 내 이미지 · 남은 구문 ── */
+/* 12-30 망령 「이렇게 이미지 관리 시스템 만들어두면」 · 「세션노트 제작기 4판 모두」: 화면은 웹툴 업로더 장의 「내 이미지」 한 벌이고 여기는 창만 연다 */
+const IMG_PAGE = '/oremas/cutter/index.html?tool=maker&tab=imgBox&v=202612302200ib';
+function darkNow() {
+  const h = document.documentElement;
+  if (h.dataset.vt) return !h.hasAttribute('data-lt');
+  if (h.dataset.theme) return h.dataset.theme === 'dark';
+  return matchMedia('(prefers-color-scheme:dark)').matches;
+}
+function openImages() {
+  const l = openModal(
+    `<div class="mhead"><h2>내 이미지</h2><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
+<iframe class="imgwin" title="내 이미지" src="${IMG_PAGE}&theme=${darkNow() ? 'dark' : 'light'}"></iframe>`,
+    { wide: true }
+  );
+  l.classList.add('imglay');
+  l.addEventListener('click', e => {
+    if (e.target.closest('[data-x]')) closeModal();
+  });
+}
+/* ---------- 남은 구문: 시트의 어느 칸에도 없는 이름으로 남아 있는 자동화 구문 ----------
+   12-30 망령 「수정하거나 삭제한 포텐셜들이나 이미지가 데이터론 쌓여있는 경우가 종종 있었던거 같은데?」
+   지우는 것은 사람이 고른 것만. 지우기 전에 고른 것을 파일로 받을 수 있고, 포켓몬의 「변경 이력」 으로도 되돌린다 */
+const fxLine = s =>
+  String(s || '')
+    .split('\n')
+    .map(x => x.trim())
+    .filter(Boolean)
+    .join('\n');
+/* 그 이름이 DB 의 무엇인가 (이름을 바꾼 포텐셜은 DB 에 없는 것이 보통이다) */
+function tidyKind(k) {
+  if (potRow(k)) return '포텐셜';
+  if (idx.abil.get(k)) return '특성';
+  if (idx.items.get(k)) return '소지품';
+  return 'DB에 없는 이름';
+}
+/* 이 트레이너의 효과 글에 『이름』 으로 적혀 있으면 임명 · 취급으로 다시 쓰일 수 있다 → 「모두 고르기」 에서 뺀다 */
+function tidyTexts(t) {
+  const texts = (t.unique || []).map(u => u && u.eff);
+  for (const p of t.pokemon || [])
+    texts.push(...(p.pots || []).map((n, i) => potEffOf(p, i)), p.excl && p.excl.eff, ...(p.exclX || []).map(x => x && x.eff));
+  return texts.filter(Boolean).join('\n');
+}
+function tidyRows() {
+  const rows = [];
+  for (const t of S.trainers) {
+    if (!tVis(t) || !canEditPriv(t)) continue;
+    const texts = tidyTexts(t);
+    for (const p of t.pokemon || []) {
+      if (!canSeeMon(t, p)) continue;
+      const own = tuneCands(p)
+        .map(c => [c.name, fxLine((p.auto || {})[FXK(c.name)])])
+        .filter(([, v]) => v);
+      for (const k of tuneStale(p, t)) {
+        const dsl = fxLine(p.auto[k]);
+        const same = own.find(([, v]) => v === dsl);
+        rows.push({ t, p, k, dsl, same: same ? same[0] : '', said: texts.includes(`『${FXK(k)}』`), kind: tidyKind(k) });
+      }
+    }
+  }
+  return rows;
+}
+function tidyRowHtml(r, i) {
+  const tag =
+    (r.same ? `<span class="tbadge ok">지금 『${esc(FXK(r.same))}』 구문과 같음</span>` : `<span class="tbadge">${esc(r.kind)}</span>`) +
+    (r.said ? '<span class="tbadge warn">효과 글에 이름이 나옴 · 다시 쓰일 수 있음</span>' : '');
+  return `<label class="tidyr"><input type="checkbox" data-tk="${i}"><span class="tidym"><span class="tarh"><b>${esc(r.k)}</b>${tag}</span><pre class="tpre">${esc(r.dsl)}</pre></span></label>`;
+}
+function tidyBody(rows) {
+  if (!rows.length) return '<div class="empty">남은 구문이 없습니다</div>';
+  let out = '',
+    last = null;
+  rows.forEach((r, i) => {
+    if (r.p !== last) {
+      last = r.p;
+      out += `<div class="tidyh"><b>${esc(r.p.name || '이름 없음')}</b><span class="small muted">${esc(r.t.name || '이름 없음')}</span></div>`;
+    }
+    out += tidyRowHtml(r, i);
+  });
+  return `<div class="tidy">${out}</div>`;
+}
+function tidyHtml(rows) {
+  const same = rows.filter(r => r.same).length;
+  const mons = new Set(rows.map(r => r.p)).size;
+  const bar = `<div class="row tidyb">${same ? `<button type="button" class="btn sm" data-tpick="same">지금 구문과 같은 것 고르기 (${same})</button>` : ''}<button type="button" class="btn sm" data-tpick="all" title="효과 글에 이름이 나오는 것은 빼고 고른다">모두 고르기</button><button type="button" class="btn sm ghost" data-tpick="">고른 것 풀기</button></div>`;
+  return `<div class="mhead"><h2>남은 구문</h2><span class="small muted">${rows.length ? `포켓몬 ${mons}마리 · ${rows.length}개` : ''}</span><span class="sp"></span><button class="btn ghost" data-x>닫기</button></div>
+<div class="mbody"><p class="small muted tidyn">이름을 바꾸거나 뺀 포텐셜 · 특성 · 소지품의 자동화 구문이 시트에 남아 있는 것입니다. 소지품을 번갈아 끼우는 포켓몬이라면 다시 쓸 구문일 수 있으니 읽어 보고 고르세요.</p>
+${rows.length ? bar : ''}${tidyBody(rows)}</div>
+<div class="mfoot"><button class="btn" data-tsave>고른 것 파일로 받기</button><span class="sp"></span><button class="btn danger" data-tdel>지우기</button></div>`;
+}
+const tidyPick = (r, how) => !!how && !r.said && (how === 'all' || !!r.same);
+const tidyFile = L =>
+  JSON.stringify(
+    L.map(r => ({ 트레이너: r.t.name, 포켓몬: r.p.name, 이름: r.k, 구문: r.dsl })),
+    null,
+    1
+  );
+function openTidyFx() {
+  const l = openModal('', { wide: true });
+  const box = $('.mbox', l);
+  let rows = [];
+  const picked = () => $$('[data-tk]:checked', l).map(c => rows[+c.dataset.tk]);
+  const count = () => {
+    const n = picked().length;
+    $('[data-tdel]', l).disabled = !n;
+    $('[data-tsave]', l).disabled = !n;
+    $('[data-tdel]', l).textContent = n ? `고른 ${n}개 지우기` : '지우기';
+  };
+  const draw = () => {
+    rows = tidyRows();
+    box.innerHTML = tidyHtml(rows);
+    count();
+  };
+  const pick = how => {
+    $$('[data-tk]', l).forEach(c => (c.checked = tidyPick(rows[+c.dataset.tk], how)));
+    count();
+  };
+  const drop = async () => {
+    const L = picked();
+    if (!(await ask(`고른 구문 ${L.length}개를 시트에서 지울까요?`, '지우기'))) return;
+    L.forEach(r => delete r.p.auto[r.k]);
+    save();
+    new Set(L.map(r => r.t)).forEach(t => refreshTrainer(t));
+    draw();
+    toast(`남은 구문 ${L.length}개를 지웠습니다`);
+  };
+  l.addEventListener('change', e => {
+    if (e.target.closest('[data-tk]')) count();
+  });
+  l.addEventListener('click', e => {
+    if (e.target.closest('[data-x]')) return closeModal();
+    const b = e.target.closest('[data-tpick]');
+    if (b) return pick(b.dataset.tpick);
+    if (e.target.closest('[data-tsave]')) return saveFile('망켓몬_남은구문.json', tidyFile(picked()));
+    if (e.target.closest('[data-tdel]')) drop();
+  });
+  draw();
+}
 /* ── 조각 19_start.js — 시작 · 폰 숫자 칸 ── */
 /* ---------- 시작 ---------- */
 /* 12-06 망령 「제작기에 로그 정리기를 지우고 세션 노트에 로그 보관소」: 예전 링크(?tab=log · ?oremas=방ID · ?view=로그ID)는 세션 노트의 로그 정리기로 넘긴다 */

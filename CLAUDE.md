@@ -32,9 +32,10 @@
 6. push → 라이브에서 데스크톱 · 모바일 둘 다 확인(콘솔 오류 없음 · 고친 화면을 실제로 열어 봄). 새 기능이면 방 시험까지.
 
 ### 이 저장소(제작기)에서 걸리는 것
-- **조각**: `js/maker/` (20 조각) → `js/maker.js`, `js/fx/fx/` (8 조각) → `js/fx/fx.js` (12-14 에 나눔 — 웹툴 · 세션 노트 · 시뮬이 부르는 것은 합친 `js/fx/fx.js` 그대로). 새로 나누면 `tools/parts.js` 의 `TARGETS` · `.prettierignore` · `eslint.config.js` 에 조각 폴더를 적는다.
+- **조각**: `js/maker/` (21 조각) → `js/maker.js`, `js/fx/fx/` (8 조각) → `js/fx/fx.js` (12-14 에 나눔 — 웹툴 · 세션 노트 · 시뮬이 부르는 것은 합친 `js/fx/fx.js` 그대로). 새로 나누면 `tools/parts.js` 의 `TARGETS` · `.prettierignore` · `eslint.config.js` 에 조각 폴더를 적는다.
 - **fx 파일(`js/fx/` · `js/potlint.js`)은 웹툴 · 세션 노트 · 시뮬이 그대로 불러 쓴다.** 고치면 ① 제작기 `index.html` ② `js/maker/04_text_notes_fx.js` 의 `loadFx` 안 `'?v=…'` ③ 웹툴 `index.html` 의 `mangketmon-maker/js/…?v=` ④ 세션 노트 `js/wordhelp.js` 의 `?v=` 판 번호를 같이 올린다. 시뮬은 `sim/lib/env.js` `SRC_PATCH` 로 `fx.js` 의 `function rmAll()` · `const r = rm(key) || …` 줄에 끼워 넣는다(그 두 줄을 고치면 웹툴 저장소의 정규식도 확인).
 - **스탠딩 순서 · 복장**(`js/stands.js` `OM_STANDS` · `css/stands.css` · 12-27): 제작기 · 세션 노트 · 웹툴이 이 파일 한 벌을 같이 부른다. 고치면 제작기 `index.html` · 세션 노트 `index.html` · 웹툴 `index.html` · `inbox.html` 의 `stands.…?v=` 를 같이 올린다. 스탠딩 한 칸의 `outfit`(복장 이름 · 인물마다 자유) · `no`(순서를 바꿔도 안 변하는 번호 — 웹툴 채팅 줄의 `sx`)는 목록을 옮겨 적을 때 `OM_STANDS.extra(s)` 로 꼭 같이 옮긴다. 새 그림을 넣는 코드는 `OM_STANDS.put` 을 거친다.
 - **로그 정리기는 세션 노트 저장소로 옮겼다(2026-12-06)** — `mangketmon-notes/logtool/` 에서 고친다. 이 저장소의 `logtool/index.html` · `apitest.html` 은 예전 링크를 새 주소로 넘기는 판일 뿐이다(지우지 않는다).
 - `js/fx/readymade.js` · `js/fx/states.js` · `data/` 는 데이터라 정렬하지 않는다. `js/config.js` 도 손대지 않는다.
 - 로그인 · 저장 잠금(12-29 망령 「디코 인증으로 바꿔서 관리하지?」 · 「DB가 관리 더 중요해」): 웹툴의 `js/dcauth.js`(`OM_DC`) 한 벌을 불러 쓴다. 공유 DB `docs` 에 쓰는 요청은 꼭 `OM_DC.fetch` 를 거친다(로그인 표를 붙인다). 서명은 로그인하면 계정에 붙은 것(`OM_DC.makerSign`)을 쓴다. 이력의 이름은 DB 함수 `mk_who` · `mk_history` 가 준다.
+- 쌓인 것 정리(12-30 망령 「수정하거나 삭제한 포텐셜들이나 이미지가 데이터론 쌓여있는 경우가 종종 있었던거 같은데?」): 조각 `18_tidy.js`. 「파일 ▾ → 남은 구문」 은 어느 칸에도 없는 이름의 `p.auto` 구문을 모아 보고 사람이 골라 지우는 창(판정은 `tuneStale` 하나), 「내 이미지」 는 웹툴 업로더 장의 탭을 띄운다. 포텐셜을 빼거나 이름을 바꾸는 코드는 `autoForget(p, 옛이름)`, 이름만 옮기는 코드는 `autoMove(p, 옛, 새)` 를 부른다 — 안 부르면 옛 구문이 시트에 남는다.

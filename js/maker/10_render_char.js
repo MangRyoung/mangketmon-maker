@@ -2040,9 +2040,11 @@ function openPokeCard(t, p) {
     if (k === 'potdel') {
       const x = +v;
       if (!(await ask(`포텐셜 「${esc(p.pots[x] || '')}」을(를) 뺄까요?`, '빼기'))) return;
+      const was = p.pots[x];
       p.pots[x] = '';
       p.potEff[x] = '';
       p.potKind[x] = '';
+      autoForget(p, was);
       return done();
     }
     if (k === 'exadd') {

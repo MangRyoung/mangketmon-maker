@@ -258,14 +258,18 @@ function chooseMode(o) {
     });
   });
 }
+/* 「파일 ▾」 메뉴의 단추 → 하는 일 */
+const FILE_ACTS = {
+  bakOut: () => saveFile('망켓몬_제작기_백업.json', JSON.stringify(backupObj())),
+  xlsxOut: () => exportXlsx(),
+  deleted: () => openDeleted(),
+  images: () => openImages(),
+  tidyFx: () => openTidyFx()
+};
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-act="bakOut"],[data-act="xlsxOut"],[data-act="deleted"]');
-  if (!b) return;
-  b.dataset.act === 'bakOut'
-    ? saveFile('망켓몬_제작기_백업.json', JSON.stringify(backupObj()))
-    : b.dataset.act === 'deleted'
-      ? openDeleted()
-      : exportXlsx();
+  const b = e.target.closest('#tools [data-act]');
+  const go = b && FILE_ACTS[b.dataset.act];
+  if (go) go();
 });
 /* ---------- 11-03 변경 이력 · 최근 지운 것 (supabase/patch_2026-11-03_제작기.sql 의 보안 정의자 RPC) ---------- */
 const RPC_HINT = '공유 DB 에 패치 SQL(supabase/patch_2026-11-03_제작기.sql)을 실행해야 쓸 수 있는 기능입니다';

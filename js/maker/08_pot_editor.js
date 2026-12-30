@@ -442,6 +442,7 @@ function openPotEditor(t, p, slot) {
       if (key && dsl) p.auto[key] = dsl;
       else if (key) delete p.auto[key];
     }
+    if (!isU && p) autoForget(p, cur.name);
     save();
     refreshTrainer(t);
   };

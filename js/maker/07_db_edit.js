@@ -1095,6 +1095,7 @@ function openOwnItem(P, name, done) {
         const T = tuneOf(P);
         if (T.itemName && T.itemName === P.item && P.item !== nm) T.itemName = nm;
       }
+      autoMove(P, P.item, nm);
       P.item = nm;
       P.itemOwn = {
         name: nm,
@@ -1116,6 +1117,7 @@ function renameRefs(kind, a, b) {
   for (const t of S.trainers) {
     if (kind === 'points') t.pts = t.pts.map(x => (x === a ? (n++, b) : x));
     for (const p of t.pokemon) {
+      const before = n;
       if (kind === 'moves')
         p.moves.forEach(m => {
           if (m.name === a) {
@@ -1138,6 +1140,7 @@ function renameRefs(kind, a, b) {
             n++;
           }
         });
+      if (n > before && kind !== 'moves') autoMove(p, a, b);
     }
   }
   return n;

@@ -209,9 +209,25 @@ const TUNE_AUTO_LAB = {
   none: '구문 없음'
 };
 /* 구문 이름이 지금 시트의 어느 칸과도 안 맞는 것 (포텐셜 이름을 바꾼 뒤 남은 옛 구문) */
-function tuneStale(p) {
-  const C = tuneCands(p);
-  return Object.keys(p.auto || {}).filter(k => String(p.auto[k] || '').trim() && !C.some(c => FXK(c.name) === FXK(k)));
+function tuneStale(p, t = trOfPoke(p)) {
+  const used = new Set([...tuneCands(p).map(c => c.name), ...tuneShared(t)].map(FXK));
+  return Object.keys(p.auto || {}).filter(k => String(p.auto[k] || '').trim() && !used.has(FXK(k)));
+}
+/* 트레이너 고유 포텐셜 · 공유 폼의 이름: 거기에 구문이 없으면 웹툴이 포켓몬의 구문을 대신 읽으므로 남은 것으로 세지 않는다 */
+function tuneShared(t) {
+  if (!t) return [];
+  const forms = (t.sforms || []).flatMap(f =>
+    f ? [f.ability, ...(f.pots || []).map(x => x && x.name), ...(f.exs || []).map(x => x && x.name)] : []
+  );
+  return [...(t.unique || []).map(u => u && u.name), ...forms];
+}
+/* 12-30 망령 「수정하거나 삭제한 포텐셜들이나 이미지가 데이터론 쌓여있는 경우가 종종 있었던거 같은데?」:
+   칸에서 이름을 바꾸거나 뺐으면 옛 이름의 구문도 같이 지운다. 같은 이름이 다른 칸 · 폼에 남아 있으면 그대로 둔다 */
+function autoForget(p, name) {
+  if (!p || !name) return;
+  tuneStale(p)
+    .filter(k => FXK(k) === FXK(name))
+    .forEach(k => delete p.auto[k]);
 }
 function tuneAutoRow(c, s, D) {
   const N = `${D} data-name="${esc(FXK(c.name))}"`;
@@ -346,13 +362,16 @@ function ownFieldEdit(el, done) {
   if (done) setTimeout(() => refreshTrainer(t), 250);
 }
 /* 이름을 바꾸면 그 이름으로 걸어 둔 자동화 구문도 따라간다 */
+function autoMove(p, from, to) {
+  const old = FXK(from),
+    now = FXK(to);
+  if (!now || old === now || !p.auto || !p.auto[old]) return;
+  if (!p.auto[now]) p.auto[now] = p.auto[old];
+  delete p.auto[old];
+}
 function ownRename(P, x, name) {
-  const old = FXK(x.item);
+  autoMove(P, x.item, name);
   x.item = x.itemOwn.name = name;
-  if (P.auto && P.auto[old] && old !== FXK(name)) {
-    P.auto[FXK(name)] = P.auto[old];
-    delete P.auto[old];
-  }
 }
 /* 지금 소지품(DB)을 이 포켓몬만의 오리지널로 옮겨 적는다. 소지품 구문으로 못 옮기는 레디메이드는 자동화 구문으로 */
 function ownFromDb(P, k) {
