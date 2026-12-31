@@ -1351,6 +1351,11 @@ $('#v-char').addEventListener('click', async e => {
       }
       break;
     }
+    case 'ruleF': {
+      const f = fById(b.dataset.f);
+      if (f) openFolderRule(f);
+      break;
+    }
     case 'moveF': {
       const f = fById(b.dataset.f);
       if (!f) break;

@@ -2963,26 +2963,25 @@ const fMisagNpc = f => {
   return false;
 };
 const tInMisagNpc = t => !!(t && fMisagNpc(fById(tFolder(t))));
+/* 포인트를 그 트레이너 기준(6체 · 1인 · 미사그)의 기본값으로 */
+function resetBase(t) {
+  for (const [n, d] of ptItems()) t.base[n] = +d || 0;
+  applyTpl(t);
+}
+/* 폴더 때문에 미사그 기준이 켜지거나 꺼질 트레이너 — 이때 포인트도 기본값으로 돌아간다 */
+const misagFlips = t => (tInMisag(t) ? !t.misag || !!t.solo : !!t.misagF);
 function misagSync() {
   let ch = 0;
   for (const t of S.trainers) {
     const inF = tInMisag(t);
-    const go = () => {
-      for (const [n, d] of ptItems()) t.base[n] = +d || 0;
-      applyTpl(t);
-      ch++;
-    };
-    if (inF && (!t.misag || t.solo)) {
-      t.misag = true;
-      t.solo = false;
-      t.misagF = true;
-      go();
-    } else if (inF && !t.misagF) t.misagF = true;
-    else if (!inF && t.misagF) {
-      delete t.misagF;
-      t.misag = false;
-      go();
-    }
+    const flip = misagFlips(t);
+    if (inF) t.misagF = true;
+    else delete t.misagF;
+    if (!flip) continue;
+    t.misag = inF;
+    if (inF) t.solo = false;
+    resetBase(t);
+    ch++;
   }
   for (const t of S.trainers) {
     if (tInMisagNpc(t)) {
@@ -10506,7 +10505,7 @@ function folderHead(f, name, n, open, pv, kids) {
   return `<div class="tfh ftile tcard ${f ? tDecoCls(f) : ''} ${fid ? '' : 'fnone'} ${f && f.rule === 'misag' ? 'fmisag' : ''}" style="${f ? tDecoVars(f) : ''}"${A}><span class="caret">▸</span><span class="ficon">${d.icon ? `<b class="fem">${esc(d.icon)}</b>` : FOLDER_SVG}</span>
   <div class="fmain"><div class="fl1">${f && f.rule === 'misag' ? '<span class="fcrest" aria-hidden="true">MISAG<br>UNIV.</span>' : ''}<span class="fname${fid ? '' : ' muted'}">${esc(name)}</span>${f && F_RULE[f.rule] ? `<span class="kindb fmrule" title="${esc(F_RULE[f.rule].tip)}">${esc(F_RULE[f.rule].lab)}</span>` : ''}${fid ? FAV.btn('f', fid) : ''}${f && f.priv ? `<span class="kindb privchip" title="${esc('비공개 · ' + (f.ownerName || '') + (ME.gm ? ' (GM 열람)' : ''))}">🔒</span>` : ''}</div>${d.title ? `<div class="fsub">${esc(d.title)}</div>` : ''}<div class="fmeta" title="${esc((kids ? `하위 폴더 ${kids}개 · ` : '') + `트레이너 ${n.length}명 · 포켓몬 ${pk}체`)}">${kids ? `폴더 ${kids}개 · ${n.length}명 · ${pk}체` : `트레이너 ${n.length}명 · 포켓몬 ${pk}체`}</div></div>
   <div class="fbot"><div class="favs flist" data-n="${n.length}">${av}</div>
-  ${pv ? '' : `<div class="facts"><button class="btn sm" data-act="addTin" data-f="${esc(fid)}" title="이 폴더에 트레이너 추가">+ 트레이너</button><button class="btn sm ghost" data-act="chkF" data-f="${esc(fid)}" title="이 폴더 트레이너 · 포켓몬의 ⚠ 경고를 한 화면에">점검</button>${fid ? `<button class="btn sm ghost fsubb" data-act="addFin" data-f="${esc(fid)}" title="이 폴더 안에 폴더 만들기">+ 폴더</button>` : ''}${fid ? `<span class="facts2"><button class="btn sm ghost fic" data-act="moveF" data-f="${esc(fid)}" title="다른 폴더 안으로 옮기기 · 맨 위로 꺼내기" aria-label="폴더 옮기기">📂</button><button class="btn sm ghost fic" data-act="decoF" data-f="${esc(fid)}" title="폴더 꾸미기 (색 · 아이콘 · 부제 · 무늬 · 배경 그림)" aria-label="폴더 꾸미기">🎨</button><button class="btn sm ghost fic" data-act="privF" data-f="${esc(fid)}" title="${f && f.priv ? '지금 비공개 — 눌러서 공개로' : '지금 공개 — 눌러서 비공개로 (만든 사람과 GM 에게만 보임)'}" aria-label="${f && f.priv ? '공개로' : '비공개로'}">${f && f.priv ? '🔒' : '🌐'}</button>${f && f.priv ? `<button class="btn sm ghost fic" data-act="coF" data-f="${esc(fid)}" title="${esc('같이 보는 사람 (' + ((f.co || []).map(c => c.n || '이름 없음').join(' · ') || '없음') + ') — 주인 말고 이 폴더를 볼 서명을 적는다')}" aria-label="같이 보는 사람">🤝${(f.co || []).length || ''}</button>` : ''}<button class="btn sm ghost fic" data-act="renF" data-f="${esc(fid)}" title="이름 바꾸기" aria-label="이름 바꾸기">✏️</button><button class="btn sm ghost fic danger" data-act="delF" data-f="${esc(fid)}" title="폴더 삭제 (안의 트레이너는 「폴더 없음」으로)" aria-label="폴더 삭제">🗑</button></span>` : ''}</div>`}</div></div>`;
+  ${pv ? '' : `<div class="facts"><button class="btn sm" data-act="addTin" data-f="${esc(fid)}" title="이 폴더에 트레이너 추가">+ 트레이너</button><button class="btn sm ghost" data-act="chkF" data-f="${esc(fid)}" title="이 폴더 트레이너 · 포켓몬의 ⚠ 경고를 한 화면에">점검</button>${fid ? `<button class="btn sm ghost fsubb" data-act="addFin" data-f="${esc(fid)}" title="이 폴더 안에 폴더 만들기">+ 폴더</button>` : ''}${fid ? `<span class="facts2"><button class="btn sm ghost fic" data-act="moveF" data-f="${esc(fid)}" title="다른 폴더 안으로 옮기기 · 맨 위로 꺼내기" aria-label="폴더 옮기기">📂</button>${folderRuleBtn(f)}<button class="btn sm ghost fic" data-act="decoF" data-f="${esc(fid)}" title="폴더 꾸미기 (색 · 아이콘 · 부제 · 무늬 · 배경 그림)" aria-label="폴더 꾸미기">🎨</button><button class="btn sm ghost fic" data-act="privF" data-f="${esc(fid)}" title="${f && f.priv ? '지금 비공개 — 눌러서 공개로' : '지금 공개 — 눌러서 비공개로 (만든 사람과 GM 에게만 보임)'}" aria-label="${f && f.priv ? '공개로' : '비공개로'}">${f && f.priv ? '🔒' : '🌐'}</button>${f && f.priv ? `<button class="btn sm ghost fic" data-act="coF" data-f="${esc(fid)}" title="${esc('같이 보는 사람 (' + ((f.co || []).map(c => c.n || '이름 없음').join(' · ') || '없음') + ') — 주인 말고 이 폴더를 볼 서명을 적는다')}" aria-label="같이 보는 사람">🤝${(f.co || []).length || ''}</button>` : ''}<button class="btn sm ghost fic" data-act="renF" data-f="${esc(fid)}" title="이름 바꾸기" aria-label="이름 바꾸기">✏️</button><button class="btn sm ghost fic danger" data-act="delF" data-f="${esc(fid)}" title="폴더 삭제 (안의 트레이너는 「폴더 없음」으로)" aria-label="폴더 삭제">🗑</button></span>` : ''}</div>`}</div></div>`;
 }
 /* ---------- 즐겨찾기 (10-26 망령): 폴더 · 트레이너에 ★ → 왼쪽 레일에서 바로 가기. 이 브라우저(localStorage mkm_fav)에만 ---------- */
 const FAV = {
@@ -12975,7 +12974,7 @@ function trainerHTML(t, ti) {
    <p class="small muted" style="margin:6px 0 0">육성 ${esc(t.ranks['육성'])} → 기본 레벨 <b>${baseLevel(t.ranks['육성'])}</b> · 포켓몬 기술 소켓 상한 ${esc((sockRow(t.ranks['육성']) || [])[6] ?? '-')}</p>
    <label class="plrow"><span>PL</span>${inp(P + '.pl', t.pl, { ph: '플레이어 이름' })}</label>
    <label class="plrow" title="오레마스 방으로 가져갈 때 관계도·휴대폰에서 PC(플레이어)인지 NPC 인지"><span>구분</span><select data-p="${P}.kind"><option value="pc" ${t.kind !== 'npc' ? 'selected' : ''}>PC (플레이어 캐릭터)</option><option value="npc" ${t.kind === 'npc' ? 'selected' : ''}>NPC</option></select></label>${tOrdHTML(t, ti)}</div>
-  <div class="panel"><h3>포인트<span class="sp"></span>${soloN(t) === 3 ? `<span class="small muted" title="1인 기준 (3체) 파트너 수 — 테이블·계산식 「1인 기준 (3체)」">파트너 ${t.pokemon.filter(p => p.partner).length}/${esc((RULES().solo3 || SOLO3_DEF).partner)}</span>` : ''}${tInMisag(t) ? '<span class="kindb fmrule" title="미사그 캠퍼스 폴더 안이라 미사그 대학 (4+2) 고정 — 폴더 밖으로 옮기면 6체 기준으로 돌아간다">🎓 캠퍼스</span>' : ''}<select data-p="${P}.solo" class="solosel" ${tInMisag(t) ? 'disabled' : ''} title="6체 기준 / 1인 기준 — 바꾸면 포인트 기본값을 그 기준 템플릿으로 다시 맞춘다">${[
+  <div class="panel"><h3>포인트<span class="sp"></span>${soloN(t) === 3 ? `<span class="small muted" title="1인 기준 (3체) 파트너 수 — 테이블·계산식 「1인 기준 (3체)」">파트너 ${t.pokemon.filter(p => p.partner).length}/${esc((RULES().solo3 || SOLO3_DEF).partner)}</span>` : ''}${tInMisag(t) ? '<span class="kindb fmrule" title="미사그 규칙 폴더 안이라 미사그 대학 (4+2) 고정 — 폴더 밖으로 옮기거나 폴더 규칙(📜)을 바꾸면 6체 기준으로 돌아간다">🎓 폴더 규칙</span>' : ''}<select data-p="${P}.solo" class="solosel" ${tInMisag(t) ? 'disabled' : ''} title="6체 기준 / 1인 기준 — 바꾸면 포인트 기본값을 그 기준 템플릿으로 다시 맞춘다">${[
     ['', '6체 기준'],
     ['2', '1인 기준 (2체)'],
     ['3', '1인 기준 (3체)'],
@@ -15486,6 +15485,11 @@ $('#v-char').addEventListener('click', async e => {
       }
       break;
     }
+    case 'ruleF': {
+      const f = fById(b.dataset.f);
+      if (f) openFolderRule(f);
+      break;
+    }
     case 'moveF': {
       const f = fById(b.dataset.f);
       if (!f) break;
@@ -16508,6 +16512,108 @@ $('#v-char').addEventListener('click', async e => {
       break;
   }
 });
+
+/* ── 조각 12_folder_rule.js — 폴더 규칙 고르기 창 ── */
+/* 12-31 망령 「제작기 폴더 설정 자체를 미사그 세팅으로 바꾸는 법 있던가요」: 폴더를 캠퍼스 안으로 옮기지 않고 그 자리에서 규칙(F_RULE)을 고른다.
+   미사그 기준이 켜지거나 꺼지는 트레이너는 misagSync 가 포인트를 기본값으로 되돌리므로, 누가 바뀌는지 먼저 보여 주고 「실행 취소」로 포인트까지 되살린다 */
+/* 캠퍼스와 그 안의 NPC 폴더는 세션 노트가 미사그 폴더로 믿고 쓰는 고정 폴더라 규칙을 못 바꾼다 */
+const fRuleFixed = f => f.id === MISAG_FID || f.id === MISAG_NPC_FID;
+function folderRuleBtn(f) {
+  if (!f || fRuleFixed(f)) return '';
+  const r = F_RULE[fRuleOf(f)];
+  const tip = `규칙 고르기 (지금 ${r ? r.lab : '규칙 없음'})`;
+  return `<button class="btn sm ghost fic" data-act="ruleF" data-f="${esc(f.id)}" title="${esc(tip)}" aria-label="${esc(tip)}">📜</button>`;
+}
+function setFolderRule(f, rule) {
+  if (rule) f.rule = rule;
+  else delete f.rule;
+}
+/* 규칙을 rule 로 바꾸면 생기는 일 — hit: 걸린 규칙이 달라지는 트레이너 · flips: 그 가운데 포인트가 기본값으로 돌아가는 트레이너 */
+function folderRuleEffect(f, rule) {
+  const old = f.rule;
+  const before = new Map(S.trainers.map(t => [t, tRule(t)]));
+  setFolderRule(f, rule);
+  const hit = S.trainers.filter(t => tRule(t) !== before.get(t));
+  const flips = hit.filter(misagFlips);
+  setFolderRule(f, old);
+  return { hit, flips };
+}
+/* 지금 기준의 기본값과 다른 포인트 칸 = 손으로 고친 것 */
+function baseEdited(t) {
+  const fresh = { ...t, base: { ...t.base }, unique: [...t.unique] };
+  resetBase(fresh);
+  return Object.keys(fresh.base).filter(n => (+t.base[n] || 0) !== (+fresh.base[n] || 0));
+}
+function folderRuleOpts(f) {
+  const up = F_RULE[fRuleOf(fById(fPar(f)))];
+  const none = up
+    ? { lab: `위 폴더를 따름 (${up.lab})`, tip: '이 폴더에 따로 정하지 않고 위 폴더의 규칙을 그대로 씁니다' }
+    : { lab: '규칙 없음', tip: '폴더 규칙 없이, 트레이너마다 「포인트」 칸에서 고른 기준을 씁니다' };
+  return [['', none], ...Object.entries(F_RULE)];
+}
+function folderRuleFlipRow(t) {
+  const ed = baseEdited(t);
+  const note = ed.length ? `<span class="warn">고쳐 둔 값: ${esc(ed.map(n => `${n} ${t.base[n] ?? 0}`).join(' · '))}</span>` : '고친 값 없음';
+  return `<li><b>${esc(t.name || '이름 없음')}</b> <span class="small">${note}</span></li>`;
+}
+function folderRuleNote(f, rule) {
+  if (rule === (f.rule || '')) return '<span class="muted">지금 쓰는 규칙입니다.</span>';
+  const { hit, flips } = folderRuleEffect(f, rule);
+  if (!hit.length) return '<span class="muted">지금 규칙이 바뀌는 트레이너는 없습니다.</span>';
+  if (!flips.length) return `트레이너 ${hit.length}명의 규칙이 바뀝니다. 포인트 값은 그대로입니다.`;
+  const seen = flips.filter(tVis);
+  const hid = flips.length - seen.length;
+  return `트레이너 ${hit.length}명의 규칙이 바뀌고, 그중 <b class="warn">${flips.length}명은 포인트가 새 기준의 기본값으로 돌아갑니다.</b>
+ <ul class="frlist">${seen.map(folderRuleFlipRow).join('')}${hid ? `<li class="muted">안 보이는 비공개 트레이너 ${hid}명</li>` : ''}</ul>`;
+}
+function applyFolderRule(f, rule) {
+  const old = f.rule;
+  const ids = [f.id, ...fDesc(f.id)];
+  const kept = S.trainers
+    .filter(t => ids.includes(tFolder(t)))
+    .map(t => [t, clone({ base: t.base, misag: t.misag, misagF: t.misagF, solo: t.solo })]);
+  setFolderRule(f, rule);
+  save();
+  renderChar();
+  const now = F_RULE[fRuleOf(f)];
+  const undo = () => {
+    if (!S.folders.includes(f)) return;
+    setFolderRule(f, old);
+    for (const [t, was] of kept)
+      for (const k of ['base', 'misag', 'misagF', 'solo']) {
+        if (was[k] === undefined) delete t[k];
+        else t[k] = was[k];
+      }
+    save();
+    renderChar();
+    toast('규칙과 포인트를 되돌렸습니다');
+  };
+  toastAct(`「${f.name || ''}」 → ${now ? now.lab : '규칙 없음'}`, '실행 취소', undo, 10000);
+}
+function openFolderRule(f) {
+  const cur = f.rule || '';
+  const opts = folderRuleOpts(f)
+    .map(
+      ([v, o]) =>
+        `<label class="oab"><input type="radio" name="frule" value="${esc(v)}" ${v === cur ? 'checked' : ''}><span><b>${esc(o.lab)}</b><br><span class="small muted">${esc(o.tip)}</span></span></label>`
+    )
+    .join('');
+  const l = openModal(`<div class="mhead"><h2>「${esc(f.name || '이름 없는 폴더')}」 규칙</h2></div>
+ <div class="mbody"><div class="olab">${opts}</div><div class="small" data-frnote aria-live="polite">${folderRuleNote(f, cur)}</div></div>
+ <div class="mfoot"><span class="sp"></span><button class="btn" data-x>취소</button><button class="btn pri" data-ok disabled>바꾸기</button></div>`);
+  const picked = () => $('input[name=frule]:checked', l).value;
+  l.addEventListener('change', () => {
+    $('[data-frnote]', l).innerHTML = folderRuleNote(f, picked());
+    $('[data-ok]', l).disabled = picked() === cur;
+  });
+  l.addEventListener('click', e => {
+    if (e.target.closest('[data-x]')) return closeModal();
+    if (!e.target.closest('[data-ok]')) return;
+    const rule = picked();
+    closeModal();
+    applyFolderRule(f, rule);
+  });
+}
 
 /* ── 조각 13_drag_import.js — 드래그 정렬 · 올드 타입 · 텍스트 불러오기 ── */
 /* ---------- 드래그 정렬 (기술·포텐셜·포켓몬) ---------- */

@@ -140,6 +140,9 @@ ul.impl{margin:4px 0 4px 18px;padding:0;max-height:180px;overflow:auto;font-size
 #mk .olab{display:flex;flex-direction:column;gap:6px}
 #mk .oab{display:flex;gap:8px;align-items:flex-start;padding:7px 9px;border:1px solid var(--line);border-radius:8px;cursor:pointer}
 #mk .oab:has(input:checked){border-color:var(--blue);background:var(--blue-soft)}
+/* 12-31 폴더 규칙 창: 설명이 길어도 동그라미가 줄지 않게 · 포인트가 돌아가는 트레이너 목록 */
+#mk .oab input{flex:none}
+#mk .frlist{margin:6px 0 0;padding-left:18px;max-height:30vh;overflow:auto;line-height:1.6}
 #mk .mtgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px}
 #mk .mtgrid .panel{display:flex;flex-direction:column;gap:8px}
 #mk .mtstat{display:grid;grid-template-columns:1fr auto;gap:2px 12px;font-size:13px;background:var(--sunk);border-radius:8px;padding:8px 10px}

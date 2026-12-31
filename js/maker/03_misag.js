@@ -147,26 +147,25 @@ const fMisagNpc = f => {
   return false;
 };
 const tInMisagNpc = t => !!(t && fMisagNpc(fById(tFolder(t))));
+/* 포인트를 그 트레이너 기준(6체 · 1인 · 미사그)의 기본값으로 */
+function resetBase(t) {
+  for (const [n, d] of ptItems()) t.base[n] = +d || 0;
+  applyTpl(t);
+}
+/* 폴더 때문에 미사그 기준이 켜지거나 꺼질 트레이너 — 이때 포인트도 기본값으로 돌아간다 */
+const misagFlips = t => (tInMisag(t) ? !t.misag || !!t.solo : !!t.misagF);
 function misagSync() {
   let ch = 0;
   for (const t of S.trainers) {
     const inF = tInMisag(t);
-    const go = () => {
-      for (const [n, d] of ptItems()) t.base[n] = +d || 0;
-      applyTpl(t);
-      ch++;
-    };
-    if (inF && (!t.misag || t.solo)) {
-      t.misag = true;
-      t.solo = false;
-      t.misagF = true;
-      go();
-    } else if (inF && !t.misagF) t.misagF = true;
-    else if (!inF && t.misagF) {
-      delete t.misagF;
-      t.misag = false;
-      go();
-    }
+    const flip = misagFlips(t);
+    if (inF) t.misagF = true;
+    else delete t.misagF;
+    if (!flip) continue;
+    t.misag = inF;
+    if (inF) t.solo = false;
+    resetBase(t);
+    ch++;
   }
   for (const t of S.trainers) {
     if (tInMisagNpc(t)) {
