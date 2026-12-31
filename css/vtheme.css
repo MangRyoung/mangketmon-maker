@@ -146,6 +146,7 @@ html[data-vt="p4"] #mk .pk .ph .ptyab{background:#111!important;color:#fffbe6!im
 html[data-vt="p4"] #mk .pk .ph .ptyab .pab b{color:#fffbe6!important}
 html[data-vt="p4"] #mk .pk .ph .ptyab .pabe{color:#d8cf9a!important}
 html[data-vt="p4"] #mk .tcard .tpr{padding:4px;box-shadow:0 0 0 2px #111}
+html[data-vt="p4"] #mk .fh.tcard{padding-left:26px} /* 12-31 왼쪽 세 줄 무늬(18px)에 글이 걸치지 않게 */
 html[data-vt="p4"] #mk .tcard .tpm.empty{opacity:1}
 html[data-vt="p4"] #mk .tcard .tpm.empty .tpr{border:1.5px dashed rgba(17,17,17,.35)!important;box-shadow:none;background:transparent!important}
 html[data-vt="p4"] #mk .tcard .tpm small{color:#111}

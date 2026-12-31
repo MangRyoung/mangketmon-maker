@@ -11033,7 +11033,7 @@ function tPartyHTML(t, ti) {
       { length: Math.max(0, n) },
       () => '<span class="tpm empty"><span class="tpr"><span class="tpi"></span></span><small>&nbsp;</small></span>'
     ).join('');
-  /* 10-28 망령: 미사그 대학 — PL 4체 | 각성체 2체 칸을 나누고, 각성체 칸 밑에 대가를 띄운다 */
+  /* 10-28 망령: 미사그 대학 — PL 4체 | 각성체 2체 칸을 나눈다 (대가는 카드 맨 아래 한 줄 — tPenHTML) */
   if (isMisag(t)) {
     const all = t.pokemon.map((p, j) => [p, j]);
     const pl = all.filter(([p]) => !awOf(t, p)),
@@ -11046,9 +11046,13 @@ function tPartyHTML(t, ti) {
       )}${empty(4 - pl.length)}${pl.length > MISAG_PL_MAX ? `<span class="tpm more">+${pl.length - MISAG_PL_MAX}</span>` : ''}</div></div><div class="tpg aw"><span class="tpgl">각성체 <b>${aw.length}</b>/2</span><div class="tpgr">${aw
       .slice(0, 2)
       .map(([p, j]) => one(p, j))
-      .join('')}${empty(2 - aw.length)}</div>${misagPenHTML(t, 'tc')}</div></div>`;
+      .join('')}${empty(2 - aw.length)}</div></div></div>`;
   }
   return `<div class="tparty" aria-label="소지 포켓몬">${ms.map((p, j) => one(p, j)).join('')}${empty(6 - ms.length)}</div>`;
+}
+/* 12-31 망령 「대가 ui가 배열을 완전히 깨뜨리고 있잖아」: 대가 글이 길어 카드 높이와 칸 줄을 밀었다 → 파티 칸에서 빼서 카드 폭을 다 쓰는 한 줄로 (넘치면 …, 전체 글은 말풍선과 펼친 시트에) */
+function tPenHTML(t) {
+  return misagPenLines(t).length ? misagPenHTML(t, 'tc') : '';
 }
 function tUqHTML(t, ti) {
   const U = (t.unique || []).map((u, j) => ({ u, j })).filter(x => x.u && x.u.name && x.u.name.trim());
@@ -12962,7 +12966,7 @@ function trainerHTML(t, ti) {
   <div class="tmain"><div class="tl1"><span class="tname">${esc(t.name)}</span>${FAV.btn('t', t.id)}${t.kind === 'npc' ? '<span class="plchip npc" title="NPC — 오레마스 관계도에 NPC 노드로 들어간다">NPC</span>' : ''}${t.priv ? `<span class="kindb privchip" title="${esc('비공개 · ' + (t.ownerName || '') + (ME.gm ? ' (GM 열람)' : ''))}">🔒</span>` : ''}${(t.pl || '').trim() ? `<span class="plchip" title="PL">PL <b>${esc(t.pl.trim())}</b></span>` : ''}</div>${(t.deco || {}).title ? `<div class="ttitle">${esc(t.deco.title)}</div>` : ''}
    <div class="tl3"><span class="row trk">${QUAL.map(q => rkChip(q, t.ranks[q])).join('')}</span><span class="small muted tmeta">${tMetaHTML(t, use)}</span></div></div>
   ${tPartyHTML(t, ti)}${tUqHTML(t, ti)}<span class="sp"></span>
-  <div class="tacts">${S.folders.length ? `<select class="tmove" data-tmove="${ti}" aria-label="폴더 이동" title="폴더 이동"><option value="">폴더 없음</option>${[fTreeOpts(tFolder(t))].join('')}</select>` : ''}<button class="btn sm ghost" data-act="decoT" data-i="${ti}" title="카드 색 · 칭호 · 배경 그림 · 무늬">🎨 꾸미기</button><button class="btn sm ghost" data-act="privT" data-i="${ti}" title="비공개 트레이너는 만든 사람(같은 비밀구)과 GM 에게만 보입니다">${t.priv ? '공개로' : '비공개'}</button><button class="btn sm ghost" data-act="cardT" data-i="${ti}" title="이 트레이너를 한 장으로 — 자질 · 고유 · 파티 · 필드 · 기능 확장 (PNG 저장)">▤ 한 장</button><button class="btn sm ghost" data-act="dupT" data-i="${ti}">복제</button>${SH.on ? `<button class="btn sm ghost" data-act="histT" data-i="${ti}" title="공유 DB 에 남은 옛 판 보기 · 되돌리기">이력</button>` : ''}<button class="btn sm ghost danger" data-act="delT" data-i="${ti}">삭제</button></div></header>
+  <div class="tacts">${S.folders.length ? `<select class="tmove" data-tmove="${ti}" aria-label="폴더 이동" title="폴더 이동"><option value="">폴더 없음</option>${[fTreeOpts(tFolder(t))].join('')}</select>` : ''}<button class="btn sm ghost" data-act="decoT" data-i="${ti}" title="카드 색 · 칭호 · 배경 그림 · 무늬">🎨 꾸미기</button><button class="btn sm ghost" data-act="privT" data-i="${ti}" title="비공개 트레이너는 만든 사람(같은 비밀구)과 GM 에게만 보입니다">${t.priv ? '공개로' : '비공개'}</button><button class="btn sm ghost" data-act="cardT" data-i="${ti}" title="이 트레이너를 한 장으로 — 자질 · 고유 · 파티 · 필드 · 기능 확장 (PNG 저장)">▤ 한 장</button><button class="btn sm ghost" data-act="dupT" data-i="${ti}">복제</button>${SH.on ? `<button class="btn sm ghost" data-act="histT" data-i="${ti}" title="공유 DB 에 남은 옛 판 보기 · 되돌리기">이력</button>` : ''}<button class="btn sm ghost danger" data-act="delT" data-i="${ti}">삭제</button></div>${tPenHTML(t)}</header>
  ${
    tOpen
      ? `<div class="fb"><div class="tgrid">
