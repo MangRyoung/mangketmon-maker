@@ -11015,8 +11015,11 @@ function tDecoCls(t) {
     .filter(Boolean)
     .join(' ');
 }
+/* 12-31 망령 「8체까지 되게 해」: 카드에 8체까지 보인다 — 미사그는 PL 포켓몬 6 + 각성체 2 (빈칸은 예전처럼 기본 수까지만) */
+const TEAM_MAX = 8;
+const MISAG_PL_MAX = 6;
 function tPartyHTML(t, ti) {
-  const ms = t.pokemon.slice(0, 6);
+  const ms = t.pokemon.slice(0, TEAM_MAX);
   if (!ms.length && !isMisag(t)) return '';
   const ring = p => {
     const a = tyCol(p.t1) || 'var(--sunk2)',
@@ -11035,12 +11038,12 @@ function tPartyHTML(t, ti) {
     const all = t.pokemon.map((p, j) => [p, j]);
     const pl = all.filter(([p]) => !awOf(t, p)),
       aw = all.filter(([p]) => awOf(t, p));
-    return `<div class="tparty tpmis" aria-label="소지 포켓몬"><div class="tpg"><span class="tpgl">PL <b>${pl.length}</b>/4</span><div class="tpgr">${pl
-      .slice(0, 4)
+    return `<div class="tparty tpmis" aria-label="소지 포켓몬"><div class="tpg"><span class="tpgl">PL <b>${pl.length}</b>/${MISAG_PL_MAX}</span><div class="tpgr">${pl
+      .slice(0, MISAG_PL_MAX)
       .map(([p, j]) => one(p, j))
       .join(
         ''
-      )}${empty(4 - pl.length)}${pl.length > 4 ? `<span class="tpm more">+${pl.length - 4}</span>` : ''}</div></div><div class="tpg aw"><span class="tpgl">각성체 <b>${aw.length}</b>/2</span><div class="tpgr">${aw
+      )}${empty(4 - pl.length)}${pl.length > MISAG_PL_MAX ? `<span class="tpm more">+${pl.length - MISAG_PL_MAX}</span>` : ''}</div></div><div class="tpg aw"><span class="tpgl">각성체 <b>${aw.length}</b>/2</span><div class="tpgr">${aw
       .slice(0, 2)
       .map(([p, j]) => one(p, j))
       .join('')}${empty(2 - aw.length)}</div>${misagPenHTML(t, 'tc')}</div></div>`;
@@ -13058,7 +13061,7 @@ function trainerHTML(t, ti) {
          const all = t.pokemon.map((p, pi) => [p, pi]);
          const pl = all.filter(([p]) => !awOf(t, p)),
            aw = all.filter(([p]) => awOf(t, p));
-         return `<div class="pgrp"><b>PL 포켓몬</b><span>${pl.length} / 4 · PL이 짠다</span></div>${pl.map(([p, pi]) => pokeHTML(t, ti, p, pi)).join('') || '<p class="small faint pgrp-e">아직 없다</p>'}<div class="pgrp aw"><b>각성체</b><span>${aw.length} / 2 · GM이 짠다 · 통솔점을 쓰지 않는다</span>${aw.length < 2 ? `<button class="btn sm pgrp-add" type="button" data-act="addAw" data-i="${ti}">+ 각성체</button>` : ''}</div>${misagPenHTML(t, 'pl')}${aw.map(([p, pi]) => pokeHTML(t, ti, p, pi)).join('') || '<p class="small faint pgrp-e">포켓몬 시트의 「각성체」 칸에서 각성 (대가) · (보조)를 고르면 이쪽으로 온다</p>'}`;
+         return `<div class="pgrp"><b>PL 포켓몬</b><span>${pl.length} / ${MISAG_PL_MAX} · PL이 짠다</span></div>${pl.map(([p, pi]) => pokeHTML(t, ti, p, pi)).join('') || '<p class="small faint pgrp-e">아직 없다</p>'}<div class="pgrp aw"><b>각성체</b><span>${aw.length} / 2 · GM이 짠다 · 통솔점을 쓰지 않는다</span>${aw.length < 2 ? `<button class="btn sm pgrp-add" type="button" data-act="addAw" data-i="${ti}">+ 각성체</button>` : ''}</div>${misagPenHTML(t, 'pl')}${aw.map(([p, pi]) => pokeHTML(t, ti, p, pi)).join('') || '<p class="small faint pgrp-e">포켓몬 시트의 「각성체」 칸에서 각성 (대가) · (보조)를 고르면 이쪽으로 온다</p>'}`;
        })()
      : t.pokemon.map((p, pi) => pokeHTML(t, ti, p, pi)).join('')
  }</div>

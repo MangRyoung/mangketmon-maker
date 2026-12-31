@@ -1291,6 +1291,8 @@ html #mk .tfh.ftile.fmisag .favstar{color:#c9a24a!important}
 #mk .pgrp b{white-space:nowrap}
 #mk .pgrp .pgrp-add{margin-left:auto;align-self:center;flex:none}
 @media (max-width:1180px){#mk .tparty.tpmis{flex-wrap:wrap}#mk .tparty.tpmis .tpg{flex:1 1 auto}#mk .tparty.tpmis .tpm{flex:0 0 auto;width:50px}}
+/* 12-31 망령 「8체까지 되게 해」: 좁은 화면에서 7 · 8체는 네 칸씩 두 줄 */
+@media (max-width:760px){#mk .tparty:not(.tpmis):has(>.tpm:nth-child(7)){flex-wrap:wrap;justify-content:flex-start;row-gap:8px}#mk .tparty:not(.tpmis):has(>.tpm:nth-child(7)) .tpm{flex:0 0 calc(25% - 4px)}}
 #mk .pcd-aw>span.tpaw{align-self:flex-start}
 @media (max-width:1180px){#mk .tparty.tpmis .tpg.aw{border-left:0;padding-left:0;padding-top:8px;border-top:2px dashed color-mix(in srgb,currentColor 35%,transparent);flex-basis:100%}}
 @media (max-width:760px){html #mk .tfh.ftile.fmisag::after{display:none}}
