@@ -144,19 +144,22 @@
     const st = m.states || {};
     if (st.TraitBroken && !m.abBroken) {
       if (!m.ability) return '';
+      const ty = typesOffBy(m, m.ability);
       m.abBroken = { n: m.ability, e: m.abilityEff || '' };
+      if (ty) m.abBroken.ty = ty;
       try {
         dropAbFx(m, m.ability);
       } catch (e) {}
       m.ability = '';
       m.abilityEff = '';
-      return `${m.name} 특성 「${m.abBroken.n}」 — 파괴되어 효과가 없다`;
+      return `${m.name} 특성 「${m.abBroken.n}」 — 파괴되어 효과가 없다${ty ? ` (타입 − ${ty.add.map(t => TYPE_KO[t] || t).join('/')})` : ''}`;
     }
     if (!st.TraitBroken && m.abBroken) {
       m.ability = m.abBroken.n;
       m.abilityEff = m.abBroken.e;
+      const ty = typesOnBy(m, m.abBroken.ty);
       delete m.abBroken;
-      return `${m.name} 특성 「${m.ability}」 — 되돌아왔다`;
+      return `${m.name} 특성 「${m.ability}」 — 되돌아왔다${ty ? ` (타입 + ${ty})` : ''}`;
     }
     return '';
   }
@@ -1054,7 +1057,8 @@
             break;
           }
           const ts = await targets(b, self, op.tgt, ctx);
-          for (const m of ts) L.push(setState(m, en, op.count, op.forced, self, name, op.fireOk ? { fireOk: 1 } : null));
+          for (const m of ts)
+            L.push(setState(m, en, op.count, op.forced, self, name, op.fireOk || op.roll ? { fireOk: op.fireOk, roll: op.roll } : null));
           break;
         }
         case 'statefx': {
@@ -1454,6 +1458,8 @@
               continue;
             }
             /* 11-02 망령 (상태 「테라스탈」: 다른 효과로 타입이 바뀌지 않는다) */ typesKeep(m, op.turns);
+            const before = m.types.slice();
+            const byWas = m.typesBy;
             m.typesOrig = m.typesOrig || m.types.slice();
             m.typesBy = name;
             const add = (op.types || []).map(t => KO_TYPE[t] || t);
@@ -1477,6 +1483,7 @@
             /* 11-06 감우: 한글 타입도 같이 — 미사그 A-1 판정이 옛 typesKo 를 보고 「아직 지정 타입」으로 읽던 것 */ if (op.turns > 0)
               m.typeUntil = (+b.turn || 0) + op.turns - 1;
             else delete m.typeUntil;
+            typesMark(m, op, name, before, byWas);
             L.push(
               `${m.name} 타입 ${op.mode === 'set' ? '→' : op.mode === 'remove' ? '−' : '+'} ${add.map(t => TYPE_KO[t] || t).join('/')}${op.mode === 'remove' ? ' (남은 타입 ' + m.types.map(t => TYPE_KO[t] || t).join('/') + ')' : ''}${op.turns > 0 ? ' (' + op.turns + '턴)' : ''}`
             );

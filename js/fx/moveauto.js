@@ -170,6 +170,8 @@ window.OM_MOVEAUTO = (() => {
     return m ? (m[2] ? { min: +m[1], max: +m[2] } : { min: +m[1], max: +m[1] }) : null;
   };
 
+  /* 01-01 망령 「사이코스톰으로 맞은 조이기가 … 죽여도 자동으로 해제되지 않네요」: 「4~5턴 동안」처럼 굴려서 정한 턴은 op.roll = 1 —
+     「N턴 동안」 고정으로 건 것이 아니라서 건 포켓몬이 떠나면 풀린다(fx setState 가 stKeep 을 안 남긴다) */
   /* 한 문장에서 랭크 변화들: 「공격/방어 : +1」 · 「공격/특공」-1 · 「반동 (특공) : -2」 */
   function ranks(s) {
     const out = [];
@@ -645,6 +647,7 @@ window.OM_MOVEAUTO = (() => {
           const tgt = self ? 'self' : all ? 'enemy' : 'target';
           const op = { k: 'state', tgt, state: en };
           if (cnt) op.count = cnt;
+          if (hi > lo) op.roll = 1;
           groups.push({ n: n2, label: (n2 < 10 ? n2 + '할 ' : '') + '「' + sm[7] + '」', who, ops: [op], when: 'hit' });
           if (/이성/.test(W)) notes.push('「' + sm[7] + '」은 이성일 때만 — 동성이면 적용 전에 체크를 끈다');
           if (/다음에 내보낼 기술|지정한|직전에 사용한 기술/.test(rest)) notes.push(s);
@@ -695,7 +698,11 @@ window.OM_MOVEAUTO = (() => {
       const tt = turnsOf(s);
       for (const x of st) {
         const who = whoFor(s, -1, mv);
-        const mk = en => ({ k: 'state', tgt: who, state: en, count: tt ? tt.min + Math.floor(Math.random() * (tt.max - tt.min + 1)) : undefined });
+        const mk = en =>
+          Object.assign(
+            { k: 'state', tgt: who, state: en, count: tt ? tt.min + Math.floor(Math.random() * (tt.max - tt.min + 1)) : undefined },
+            tt && tt.max > tt.min ? { roll: 1 } : {}
+          );
         if (x.en.length > 1 && /중 하나/.test(s)) {
           oneOf = { who, ops: x.en.map(en => [mk(en)]) };
           continue;

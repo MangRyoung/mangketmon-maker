@@ -2612,6 +2612,8 @@
     chanceOf,
     setAb,
     resetAb,
+    abLeave,
+    abReturn,
     stMod,
     untransform,
     FUTURE,

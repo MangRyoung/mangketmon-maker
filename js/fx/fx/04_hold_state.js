@@ -804,7 +804,7 @@
       m.stFrom[en] = self.id;
       /* 11-09 감우 55: 「N턴 동안」 고정으로 건 것(포텐셜 · 기술의 턴 지정)은 건 포켓몬이 떠나도 남는다 — 웹툴 「건 쪽이 떠나면 해제」가 본다 */ m.stKeep =
         Object.assign({}, m.stKeep || {});
-      if (count != null && +count > 0 && +count < 1000) m.stKeep[en] = 1;
+      if (count != null && +count > 0 && +count < 1000 && !(o && o.roll)) m.stKeep[en] = 1;
       else delete m.stKeep[en];
     }
     if (en === 'Uproar') {

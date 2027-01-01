@@ -217,6 +217,7 @@
       F.rolesBy = '';
       n++;
     }
+    if (typesOffBy(m, name)) n++;
     if (m.typesPrev && m.typesPrev.by === name) {
       delete m.typesPrev;
       n++;
@@ -373,6 +374,8 @@
     F.float = null;
     F.roles = [];
     typesBack(m);
+    delete m.abilityTy;
+    if (m.abBroken) delete m.abBroken.ty;
     resetAb(m);
     if (m.flags) {
       delete m.flags.pursuit;

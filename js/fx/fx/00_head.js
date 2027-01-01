@@ -36,6 +36,7 @@ window.OM_FX = (() => {
   }
   function setAb(m, n, by) {
     const old0 = m.ability;
+    if (old0 && old0 !== (n || '')) abLeave(m);
     if (old0 && old0 !== (n || '')) dropAbFx(m, old0);
     if (m.abilityOrig == null) {
       m.abilityOrig = m.ability || '';
@@ -48,11 +49,16 @@ window.OM_FX = (() => {
   }
   function resetAb(m) {
     if (m.abilityOrig == null) return false;
+    if (m.ability && m.ability !== m.abilityOrig) {
+      abLeave(m);
+      dropAbFx(m, m.ability);
+    }
     m.ability = m.abilityOrig;
     m.abilityEff = m.abilityEffOrig != null ? m.abilityEffOrig : abEff(m.ability);
     delete m.abilityOrig;
     delete m.abilityEffOrig;
     delete m.abilityBy;
+    abReturn(m);
     return true;
   }
   const STAT_KO = {
@@ -355,7 +361,7 @@ window.OM_FX = (() => {
   /* 12-29 망령 「타입추가 특성 자동발동하게」: 바뀐 타입을 되돌리는 길은 이 둘뿐 — typesBack 은 원래 타입으로(한글 타입 · 기한까지 같이),
      typesUndo 는 마지막에 바꾼 것만(「2턴 타입 변경」이 끝나면 그 전에 특성이 더해 둔 타입은 남는다) */
   function typesBack(m) {
-    for (const k of ['typesBy', 'typeUntil', 'typesPrev']) delete m[k];
+    for (const k of ['typesBy', 'typeUntil', 'typesPrev', 'typesTrait']) delete m[k];
     if (!m.typesOrig) return false;
     m.types = m.typesOrig;
     delete m.typesOrig;
@@ -370,6 +376,7 @@ window.OM_FX = (() => {
     m.typesKo = m.types.map(t => TYPE_KO[t] || t);
     delete m.typesPrev;
     delete m.typeUntil;
+    if (m.typesTrait) delete m.typesTrait.hid;
     return true;
   }
   /* 기한이 있는 타입 변경을 걸기 전에 지금 모습을 적어 둔다. 기한이 없는 변경은 적어 둔 것을 지운다 */
@@ -377,6 +384,88 @@ window.OM_FX = (() => {
     if (turns > 0 && m.typesOrig && m.typeUntil != null) return;
     delete m.typesPrev;
     if (turns > 0 && m.typesOrig) m.typesPrev = { types: m.types.slice(), by: m.typesBy };
+  }
+  const bareName = x =>
+    String(x || '')
+      .replace(/[『』]/g, '')
+      .trim();
+  /* 01-01 망령 「타입추가특이 특성파괴(변경)되었을 때 자동으로 그 타입 빼는」 · 「특성파괴가 해제되었을 때 타입추가특의 타입추가」:
+     지금 특성이 기한 없이 더한 타입을 m.typesTrait { by 특성, add 더한 타입, was 그 전에 바꾼 것 } 에 적어 둔다 — 그래야 다른 효과가 더한 타입은 두고 그것만 뺀다.
+     hid = 기한이 있는 다른 변경이 지금 그 타입을 덮었다. 타입을 아예 갈아 끼우면 적어 둔 것을 지운다 */
+  function typesMark(m, op, name, before, was) {
+    const timed = op.turns > 0;
+    if (op.mode === 'add' && !timed && bareName(name) === bareName(m.ability)) {
+      const add = m.types.filter(t => !before.includes(t));
+      if (add.length) m.typesTrait = { by: bareName(name), add, was: was || '' };
+      return;
+    }
+    const rec = m.typesTrait;
+    if (!rec || op.mode === 'add') return;
+    const left = op.mode === 'set' ? [] : rec.add.filter(t => m.types.includes(t));
+    if (left.length === rec.add.length) return;
+    if (timed) rec.hid = 1;
+    else if (left.length) rec.add = left;
+    else delete m.typesTrait;
+  }
+  /* 적어 둔 것이 없는 진행 중 배틀(01-01 이전에 건 것): 원래 타입에 더하기만 했으면 더한 것으로 본다 */
+  function typesOldMark(m, name) {
+    if (m.typesTrait || !m.typesOrig || m.typeUntil != null || bareName(m.typesBy) !== bareName(name)) return;
+    const orig = m.typesOrig.filter(t => t !== '-');
+    const add = m.types.filter(t => t !== '-' && !orig.includes(t));
+    if (add.length && orig.every(t => m.types.includes(t))) m.typesTrait = { by: bareName(name), add, was: '' };
+  }
+  /* 그 특성이 더한 타입만 뺀다. 뺀 것(되돌릴 때 쓴다)을 돌려준다 */
+  function typesOffBy(m, name) {
+    if (!name) return null;
+    typesOldMark(m, name);
+    const rec = m.typesTrait;
+    if (!rec || rec.by !== bareName(name) || !m.typesOrig) return null;
+    const cut = list => {
+      const left = list.filter(t => t !== '-' && !rec.add.includes(t));
+      return left.length ? left : ['Normal'];
+    };
+    const same = list => list.join() === m.typesOrig.filter(t => t !== '-').join();
+    const was = by => (bareName(by) === rec.by ? rec.was : by);
+    delete m.typesTrait;
+    if (m.typesPrev) {
+      const types = cut(m.typesPrev.types);
+      if (same(types)) delete m.typesPrev;
+      else m.typesPrev = { types, by: was(m.typesPrev.by) };
+    }
+    if (!rec.hid) m.types = cut(m.types);
+    m.typesBy = was(m.typesBy);
+    if (m.typeUntil == null && same(m.types)) typesBack(m);
+    else m.typesKo = m.types.map(t => TYPE_KO[t] || t);
+    return { by: rec.by, add: rec.add };
+  }
+  /* 뺐던 것을 다시 더한다. 더한 타입의 한글 이름을 돌려준다 */
+  function typesOnBy(m, rec) {
+    if (!rec || !rec.add || m.typesTrait) return '';
+    const has = m.types.filter(t => t !== '-');
+    const add = rec.add.filter(t => !has.includes(t));
+    if (!add.length) return '';
+    const orig = m.typesOrig || m.types.slice();
+    const was = (m.typeUntil != null ? (m.typesPrev || {}).by : m.typesBy) || '';
+    if (m.typeUntil != null) {
+      const prev = m.typesPrev || { types: orig.filter(t => t !== '-'), by: '' };
+      m.typesPrev = { types: [...new Set([...prev.types, ...add])], by: rec.by };
+    }
+    m.typesTrait = { by: rec.by, add, was };
+    m.typesOrig = orig;
+    if (m.typeUntil == null) m.typesBy = rec.by;
+    m.types = [...has, ...add];
+    m.typesKo = m.types.map(t => TYPE_KO[t] || t);
+    return add.map(t => TYPE_KO[t] || t).join('/');
+  }
+  /* 특성이 다른 것으로 바뀌기 직전 · 원래 특성으로 돌아온 직후 (setAb · resetAb · 웹툴 상세 창의 손 변경이 같이 부른다) */
+  function abLeave(m) {
+    const rec = typesOffBy(m, m.ability);
+    if (rec && m.abilityOrig == null) m.abilityTy = rec;
+  }
+  function abReturn(m) {
+    const ko = typesOnBy(m, m.abilityTy);
+    delete m.abilityTy;
+    return ko;
   }
   const frac = (base, v) => {
     v = String(v || '').trim();
