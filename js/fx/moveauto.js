@@ -234,6 +234,22 @@ window.OM_MOVEAUTO = (() => {
     return groups.map(g => Object.assign({}, g, { ops: g.ops.map(mark) }));
   }
 
+  /* 01-03 망령 「저주 방어 관통해야 됐는데 안됬네. 되게 해둬」(방어가 막은 게 아니라 HP 소비 · 「저주」가 자동이 아니었다):
+     「「타입 : X」(이외)가 사용하면 …」 — 뒤 글을 따로 읽어 쓰는 쪽 타입 조건 byTy 를 붙인다 (고르는 것은 forUser). 못 읽는 말이 섞이면 null */
+  function userTypeGroups(s, mv) {
+    const m = s.match(/^「타입\s*:\s*([^」]+)」\s*(이외)?(?:이|가) 사용하면\s*(.+)$/);
+    const KO = (FX() && FX().TYPE_KO) || {};
+    const ty = m && Object.keys(KO).find(k => KO[k] === m[1].trim());
+    if (!ty) return null;
+    const r = parse({ name: '', cat: mv.cat, range: mv.range, eff: m[3] }, { text: 1 });
+    if (!r.groups.length || r.notes.length) return null;
+    return r.groups.map(g => Object.assign(g, { byTy: { ty, not: m[2] ? 1 : 0 }, label: `${m[1].trim()}${m[2] ? ' 이외' : ''} — ${g.label}` }));
+  }
+  /* 쓰는 쪽 타입이 맞는 묶음만 남긴다 */
+  function forUser(r, types) {
+    if (!r || !r.groups.some(g => g.byTy)) return r;
+    return Object.assign({}, r, { groups: r.groups.filter(g => !g.byTy || types.includes(g.byTy.ty) !== !!g.byTy.not) });
+  }
   function parse(mv, opt) {
     mv = mv || {};
     opt = opt || {};
@@ -314,6 +330,11 @@ window.OM_MOVEAUTO = (() => {
       selfFaint = false;
     for (let s of sents) {
       if (TAG_ONLY.test(s) || SILENT.test(s)) continue;
+      const own = userTypeGroups(s, mv);
+      if (own) {
+        groups.push(...own);
+        continue;
+      }
       /* 11-09 감우 55: 실패 조건 · 상성 · 명중 · 특성 무시 · 끌어오기 무시 · 쓰러뜨리면 회복 · 자세 → 거합 타입 · 되돌려주기 — 플래그로 (웹툴 공격 창이 본다) */
       {
         let x;
@@ -546,7 +567,7 @@ window.OM_MOVEAUTO = (() => {
         continue;
       }
       /* 11-07 망령 「대타가 굴릴 때와 적용할 때 1/4 를 각각 뺀다」: 대역인형 소환은 웹툴 battle_ui 가 HP 비용 · 실패(HP 모자람 · 이미 인형)를 함께 맡는다 → 여기서는 비용을 안 만든다 */
-      m = s.match(/^「HP」를 (\d+\/\d+)만큼 소비하여\s*(.+)$/);
+      m = s.match(/^「HP」를 (?:「최대 HP」의 )?(\d+\/\d+)만큼 소비하여\s*(.+)$/);
       if (m && /「대역인형」/.test(m[2])) {
         s = m[2];
         m = null;
@@ -830,5 +851,5 @@ window.OM_MOVEAUTO = (() => {
       a.counter ||
       a.iai
     );
-  return { parse, describe, auto };
+  return { parse, describe, auto, forUser };
 })();
