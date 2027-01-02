@@ -72,6 +72,7 @@ window.MKM_ENV = {
       return null;
     }
   },
+  itemSock: t => itemSockMk(t),
   prideOf: p => {
     try {
       return prideOf(p);

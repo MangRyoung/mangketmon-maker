@@ -349,6 +349,16 @@ window.MK_DG = (() => {
       return 'C';
     }
   };
+  /* 01-03 망령 「던전쪽 소지품 소켓 같은 것도 볼 수 있나?」: 야생 시트 칸에 포켓몬마다 소지품, 머리 줄에 소켓 합 */
+  function itemText(p) {
+    const icon = name => (window.MK_ITEMICON ? window.MK_ITEMICON.html(name) : '');
+    const names = [p, ...(p.items2 || [])].map(x => x && x.item).filter(n => n && n !== '-');
+    return names.map(n => icon(n) + esc(n)).join(' · ') || '없음';
+  }
+  function sockText(t) {
+    const k = ENV().itemSock(t);
+    return ` · <span class="${k.cap != null && k.u > k.cap ? 'dgwarn' : ''}" title="${esc(k.list.join('\n') || '지닌 소지품 없음')}">소지품 소켓 ${k.u}${k.cap != null ? ` / ${k.cap}` : ''}</span>`;
+  }
   /* 방의 야생 → [{name, pride, boss, role, ex(이름 있는 전용 수), p(제작기 포켓몬)|m(뼈대)}] */
   function monsOf(r) {
     if (!r) return [];
@@ -1154,7 +1164,7 @@ window.MK_DG = (() => {
         return null;
       }
     };
-    return `<div class="dgw"><div class="row"><b>야생 시트</b><span class="small muted">${L.length}체 · 통솔점 ${Math.round(L.reduce((a, m) => a + pcost(m.pride), 0) * 100) / 100}</span><span class="sp"></span>${E && L.length < 6 ? '<button class="btn sm ghost" data-dg="addmon">＋ 1체</button>' : ''}</div>
+    return `<div class="dgw"><div class="row"><b>야생 시트</b><span class="small muted">${L.length}체 · 통솔점 ${Math.round(L.reduce((a, m) => a + pcost(m.pride), 0) * 100) / 100}${sockText(t)}</span><span class="sp"></span>${E && L.length < 6 ? '<button class="btn sm ghost" data-dg="addmon">＋ 1체</button>' : ''}</div>
    <p class="small muted" style="margin:0">제작기 트레이너 「${esc(t.name)}」 — 캐릭터 제작 탭 「던전 야생 / ${esc((ST.docs[ST.id] || {}).d?.n || '')}」 폴더에도 있어요. 포켓몬은 제작기 시트 그대로 고쳐요.</p>
    ${L.map((m, i) => {
      const p = m.p;
@@ -1166,6 +1176,7 @@ window.MK_DG = (() => {
      return `<div class="dgm dgmk" data-mi="${i}"><div class="row"><span class="dgrole ${m.role}">${RL[m.role] || ''}</span><b class="dgmn">${m.name ? esc(m.name) : '<span class="dgwarn">포켓몬 안 고름</span>'}</b>${ty ? `<span class="small muted">${esc(ty)}</span>` : ''}<span class="sp"></span>
       <button class="btn sm ${E ? 'pri' : 'ghost'}" data-dg="ped" data-pid="${esc(p.id)}">${E ? '✎ 제작기 시트로 고치기' : '시트 보기'}</button>${E ? `<button class="btn sm ghost" data-dg="delmon" title="이 포켓몬 빼기">✕</button>` : ''}</div>
      <div class="small dgmk-l">프라이드 <b>${esc(m.pride || '-')}</b> · 분배 ${(+p.dist || 0) > 0 ? '+' : ''}${+p.dist || 0}${lv != null ? ` (Lv ${lv})` : ''}${p.ability ? ' · 특성 ' + esc(p.ability) : ''} · 기술 ${mv.length}${mv.length ? ' — ' + esc(mv.slice(0, 4).join(', ')) + (mv.length > 4 ? ' …' : '') : ''}</div>
+     <div class="small dgmk-l">소지품 ${itemText(p)}</div>
      <div class="small dgmk-l">포텐셜 ${esc(potNames(p).join(' · ') || '-')}</div>
      <div class="small dgmk-l ${m.ex >= need ? '' : 'dgwarn'}">야생 포텐셜 ${ex.length ? esc(ex.join(' ')) : '없음'}${need ? ` · 『계제』 ${need}칸 권장` : ''}</div></div>`;
    }).join('')}</div>`;
