@@ -36,7 +36,7 @@ window.MK_DG = (() => {
       escP: ['C+', 'C+', 'C'],
       tgt: 8,
       rest: false,
-      chk: [10, 10, 12],
+      chk: ['normal', 'normal', 'hard'],
       seq: ['entry', 'check', 'b0', 'check', 'b1', 'check', 'boss']
     },
     s2: {
@@ -52,7 +52,7 @@ window.MK_DG = (() => {
       escP: ['B', 'C+', 'C+'],
       tgt: 9,
       rest: false,
-      chk: [10, 12, 12],
+      chk: ['normal', 'hard', 'hard'],
       seq: ['entry', 'check', 'check', 'b0', 'check', 'boss']
     },
     s3: {
@@ -68,7 +68,7 @@ window.MK_DG = (() => {
       escP: ['B', 'B', 'C+', 'C+', 'C'],
       tgt: 10,
       rest: true,
-      chk: [12, 12, 15],
+      chk: ['hard', 'hard', 'vhard'],
       seq: ['entry', 'check', 'b0', 'check', 'check', 'rest', 'boss']
     }
   };
@@ -81,7 +81,10 @@ window.MK_DG = (() => {
     } catch (e) {}
     return PCOST0[k] ?? 1;
   };
-  const AUTO = { 8: 'easy', 10: 'normal', 12: 'hard', 15: 'vhard' };
+  /* 체크 난이도 [목표치, 이름] — 웹툴 js/skill_ui.js TIER 와 같은 값 (01-03 망령 「난이도 판정 기본적으로 1씩 줄이자」: 8 · 10 · 12 · 15 에서).
+     만들어 둔 던전에는 예전 숫자가 저장돼 있으니, 난이도 이름(auto)이 있으면 그 이름의 지금 값을 보인다 */
+  const CHK = { easy: [7, '쉬움'], normal: [9, '보통'], hard: [11, '어려움'], vhard: [14, '매우 어려움'] };
+  const goalOf = sk => (CHK[sk.auto] || [+sk.target || ''])[0];
   const STATS = ['지시', '육성', '통솔', '능력'];
 
   /* ── 테마 (시뮬 자동 생성기 테마를 줄여 옮김) ── */
@@ -654,7 +657,7 @@ window.MK_DG = (() => {
         n: nm(th.check),
         t: pick(['puzzle', 'trap', 'room']),
         m: '',
-        sk: { v: 4, label: lab, name: lab, stat: st, target: tg, scene: 'field', auto: AUTO[tg] }
+        sk: { v: 4, label: lab, name: lab, stat: st, target: CHK[tg][0], scene: 'field', auto: tg }
       };
     };
     const rooms = [];
@@ -1015,7 +1018,7 @@ window.MK_DG = (() => {
     const row = (k, f) => `<tr><th>${k}</th>${['s1', 's2', 's3'].map(t => `<td>${f(TPL[t])}</td>`).join('')}</tr>`;
     const lv = v => (v > 0 ? '+' + v : v === 0 ? '±0' : v);
     return `<details class="dgtpl"><summary>난이도 템플릿 표 (미사그 던전 적 스펙 · 11-11 확정)</summary><div class="dgtbl"><table><thead><tr><th></th>${['s1', 's2', 's3'].map(t => `<th>${TPL[t].n}</th>`).join('')}</tr></thead><tbody>
-   ${row('구성', T => esc(T.sub))}${row('Lv (사전 / 졸개 / 보스)', T => `${lv(T.lv.pre)} / ${lv(T.lv.esc)} / ${lv(T.lv.boss)}`)}${row('프라이드', T => `사전 C · 졸개 ${T.escP.join(' · ')} · 보스 A`)}${row('통솔점 합 (보스 빼고 · 포함)', T => `${T.tgt} · ${T.tgt + 3}`)}${row('『계제』 (사전 / 졸개 / 보스)', T => `${T.gye.pre} / ${T.gye.esc} / ${T.gye.boss}`)}${row('미궁 포텐셜', T => T.mq)}${row('야생 포텐셜 (던전 합)', T => T.wp)}${row('스킬 체크 목표', T => T.chk.join(' · '))}
+   ${row('구성', T => esc(T.sub))}${row('Lv (사전 / 졸개 / 보스)', T => `${lv(T.lv.pre)} / ${lv(T.lv.esc)} / ${lv(T.lv.boss)}`)}${row('프라이드', T => `사전 C · 졸개 ${T.escP.join(' · ')} · 보스 A`)}${row('통솔점 합 (보스 빼고 · 포함)', T => `${T.tgt} · ${T.tgt + 3}`)}${row('『계제』 (사전 / 졸개 / 보스)', T => `${T.gye.pre} / ${T.gye.esc} / ${T.gye.boss}`)}${row('미궁 포텐셜', T => T.mq)}${row('야생 포텐셜 (던전 합)', T => T.wp)}${row('스킬 체크 목표', T => T.chk.map(k => CHK[k][0]).join(' · '))}
    </tbody></table></div><p class="small muted">Lv 은 일행 기준 가감(분배레벨 칸). 『계제』 · 야생 포텐셜 · 미궁 포텐셜은 칸만 만들고 내용은 직접 쓴다.</p></details>`;
   }
 
@@ -1147,7 +1150,19 @@ window.MK_DG = (() => {
      .join('')}</select></label>
    ${r.t === 'safe' ? `<label>휴식 <select data-r="rk" ${dis}>${RK.map(([k, v]) => `<option value="${k}" ${(r.rk || '') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>` : ''}
    <label>GM 메모 <textarea data-r="m" rows="2" ${dis}>${esc(r.m || '')}</textarea></label>
-   ${['room', 'trap', 'puzzle'].includes(r.t) ? `<div class="dgsk"><label class="row"><input type="checkbox" data-r="hassk" ${sk ? 'checked' : ''} ${dis}> 스킬 체크</label>${sk ? `<label>내용 <input data-k="label" value="${esc(sk.label || '')}" ${dis}></label><div class="row"><label>자질 <select data-k="stat" ${dis}>${STATS.map(s => `<option ${sk.stat === s ? 'selected' : ''}>${s}</option>`).join('')}</select></label><label>목표 <select data-k="target" ${dis}>${[8, 10, 12, 15].map(v => `<option value="${v}" ${+sk.target === v ? 'selected' : ''}>${v} (${{ 8: '쉬움', 10: '보통', 12: '어려움', 15: '매우 어려움' }[v]})</option>`).join('')}</select></label></div>` : ''}</div>` : ''}
+   ${
+     ['room', 'trap', 'puzzle'].includes(r.t)
+       ? `<div class="dgsk"><label class="row"><input type="checkbox" data-r="hassk" ${sk ? 'checked' : ''} ${dis}> 스킬 체크</label>${
+           sk
+             ? `<label>내용 <input data-k="label" value="${esc(sk.label || '')}" ${dis}></label><div class="row"><label>자질 <select data-k="stat" ${dis}>${STATS.map(s => `<option ${sk.stat === s ? 'selected' : ''}>${s}</option>`).join('')}</select></label><label>목표 <select data-k="auto" ${dis}>${Object.entries(
+                 CHK
+               )
+                 .map(([k, [v, n]]) => `<option value="${k}" ${sk.auto === k ? 'selected' : ''}>${v} (${n})</option>`)
+                 .join('')}</select></label></div>`
+             : ''
+         }</div>`
+       : ''
+   }
    ${r.mk ? mkWildHTML(r, E, T) : r.w ? wildHTML(r, E, T) : ['battle', 'boss'].includes(r.t) ? `<p class="small muted">야생 시트가 없어요. 「템플릿 시트 적용」을 누르면 템플릿 머릿수만큼 생겨요.</p>` : ''}</div>`;
   }
   /* 제작기 트레이너 야생 시트 — 요약 카드 + 「제작기 시트로 고치기」(노트와 같은 한 장 창) */
@@ -1487,7 +1502,7 @@ window.MK_DG = (() => {
     } else if (t.dataset.r && r) {
       const f = t.dataset.r;
       if (f === 'hassk') {
-        if (t.checked) r.sk = { v: 4, label: '', name: '', stat: '지시', target: 10, scene: 'field', auto: 'normal' };
+        if (t.checked) r.sk = { v: 4, label: '', name: '', stat: '지시', target: CHK.normal[0], scene: 'field', auto: 'normal' };
         else delete r.sk;
         re = true;
       } else if (f === 't') {
@@ -1510,9 +1525,9 @@ window.MK_DG = (() => {
       }
     } else if (t.dataset.k && r && r.sk) {
       const f = t.dataset.k;
-      if (f === 'target') {
-        r.sk.target = +t.value;
-        r.sk.auto = AUTO[+t.value];
+      if (f === 'auto') {
+        r.sk.auto = t.value;
+        r.sk.target = CHK[t.value][0];
       } else {
         r.sk[f] = t.value;
         if (f === 'label') r.sk.name = t.value;
@@ -1625,7 +1640,7 @@ window.MK_DG = (() => {
       const L = monsOf(r);
       const rk = r.t === 'safe' && r.rk ? (RK.find(z => z[0] === r.rk) || [])[1] : '';
       return `<div class="dgcd-r" style="--rc:${ty[2]}"><div class="row dgcd-rh"><span class="dgcd-no">${i + 1}</span><span class="dgcd-ic">${ty[1]}</span><b>${esc(r.n || '(이름 없음)')}</b><span class="small muted">${esc(ty[0])}${id === d.st ? ' · 시작' : ''}${rk ? ' · ' + esc(rk) : ''}</span></div>
-    ${sk ? `<div class="small dgcd-l">스킬 체크 — 「${esc(sk.stat || '')}」 목표 ${esc(sk.target || '')}${sk.label ? ` · ${esc(sk.label)}` : ''}</div>` : ''}
+    ${sk ? `<div class="small dgcd-l">스킬 체크 — 「${esc(sk.stat || '')}」 목표 ${esc(goalOf(sk))}${sk.label ? ` · ${esc(sk.label)}` : ''}</div>` : ''}
     ${gm && r.m ? `<div class="small dgcd-l dgcd-gm">GM 메모 · ${esc(r.m)}</div>` : ''}
     ${L.length ? `<div class="dgcd-ms">${L.map(m => mon(r, m)).join('')}</div>` : ''}</div>`;
     };
