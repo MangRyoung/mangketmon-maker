@@ -14249,7 +14249,7 @@ function refreshAll() {
   stApply();
   if (S.ui.tab === 'rule') {
     const f = $('#ruleFrame');
-    if (f && !f.getAttribute('src')) f.src = 'rulebook.html?v=202612292128rb';
+    if (f && !f.getAttribute('src')) f.src = 'rulebook.html?v=202701021800em';
     requestAnimationFrame(fitLog);
     return;
   }
