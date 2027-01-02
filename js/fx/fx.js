@@ -25,20 +25,58 @@ window.OM_FX = (() => {
     const a = (DB().traits || {})[n] || {};
     return String(a.multi || a.single || '').replace(/<br\s*\/?>/gi, '\n');
   };
-  /* 10-26 (서서 VS 마리 시험): 특성이 바뀌면 옛 특성이 걸어 둔 자기 효과(내진의 땅 반감 등)를 푼다 */
+  /* 특성이 그 포켓몬 자신에게 건 효과가 들어 있는 칸 (열쇠 「특성 ← 포켓몬」 · sp 는 열쇠에 주인이 없어 이름으로) · 하나뿐인 칸 */
+  const AB_FX_LISTS = ['mods', 'noind', 'prio', 'immune', 'nodrop', 'chance', 'mults', 'sp', 'iuL', 'rkx', 'syncx', 'cmults', 'bases'];
+  const AB_FX_ONE = ['float', 'ignoreUp'];
+  /* 기한 · 횟수가 끝났거나 「이번 턴」 · 「다음 기술」 · 「N턴 동안」이면 상시가 아니다 — 특성이 돌아와도 다시 걸지 않는다 */
+  const abFxStays = e => !(e.until >= 0 || e.turn >= 0 || e.next || e.temp || e.uses === 0);
+  /* 10-26 (서서 VS 마리 시험): 특성이 바뀌면 옛 특성이 걸어 둔 자기 효과(내진의 땅 반감 등)를 푼다
+     01-02 (작업 908 남은 것 「특성 파괴가 풀려도 상시 효과가 안 돌아온다」): 푼 것 중 상시 효과를 { 칸: [효과] } 로 돌려준다 — 특성이 돌아오면 putAbFx 가 다시 건다. 없으면 null */
   function dropAbFx(m, old) {
-    if (!old || !m || !m.fx) return;
+    if (!old || !m || !m.fx) return null;
     const F = fx(m);
     const key = old + ' ← ' + m.name;
-    const hit = e => e && (e.key === key || String(e.key || '').startsWith(key + ' ('));
-    for (const e of (F.mults || []).filter(hit)) unmult(m, e);
-    F.mults = (F.mults || []).filter(e => !hit(e));
-    for (const k of ['mods', 'noind', 'prio', 'immune', 'nodrop', 'chance']) if (Array.isArray(F[k])) F[k] = F[k].filter(e => !hit(e));
+    const hit = (k, e) => e && (k === 'sp' ? e.name === old : e.key === key || [' (', ' [', '|'].some(c => String(e.key || '').startsWith(key + c)));
+    const kept = {};
+    for (const k of AB_FX_LISTS) {
+      const off = F[k].filter(e => hit(k, e));
+      if (!off.length) continue;
+      if (k === 'mults') for (const e of off) unmult(m, e);
+      F[k] = F[k].filter(e => !hit(k, e));
+      if (k === 'bases') baseSync(m);
+      const stay = off.filter(abFxStays);
+      if (stay.length) kept[k] = stay;
+    }
+    for (const k of AB_FX_ONE) {
+      if (!F[k] || F[k].name !== old) continue;
+      if (abFxStays(F[k])) kept[k] = [F[k]];
+      F[k] = null;
+    }
+    return Object.keys(kept).length ? kept : null;
+  }
+  /* 풀었던 상시 효과를 다시 건다. 그새 같은 것이 걸렸으면 겹치지 않는다. 다시 건 개수를 돌려준다 */
+  function putAbFx(m, kept) {
+    if (!kept) return 0;
+    const F = fx(m);
+    let n = 0;
+    for (const k of AB_FX_LISTS) {
+      const have = new Set(F[k].map(e => e.key));
+      for (const e of (kept[k] || []).filter(x => !have.has(x.key))) {
+        F[k].push(e);
+        holdApply(m, k, e);
+        n++;
+      }
+    }
+    for (const k of AB_FX_ONE) {
+      if (!kept[k] || F[k]) continue;
+      F[k] = kept[k][0];
+      n++;
+    }
+    return n;
   }
   function setAb(m, n, by) {
     const old0 = m.ability;
     if (old0 && old0 !== (n || '')) abLeave(m);
-    if (old0 && old0 !== (n || '')) dropAbFx(m, old0);
     if (m.abilityOrig == null) {
       m.abilityOrig = m.ability || '';
       m.abilityEffOrig = m.abilityEff || '';
@@ -50,10 +88,7 @@ window.OM_FX = (() => {
   }
   function resetAb(m) {
     if (m.abilityOrig == null) return false;
-    if (m.ability && m.ability !== m.abilityOrig) {
-      abLeave(m);
-      dropAbFx(m, m.ability);
-    }
+    if (m.ability && m.ability !== m.abilityOrig) abLeave(m);
     m.ability = m.abilityOrig;
     m.abilityEff = m.abilityEffOrig != null ? m.abilityEffOrig : abEff(m.ability);
     delete m.abilityOrig;
@@ -461,11 +496,16 @@ window.OM_FX = (() => {
   /* 특성이 다른 것으로 바뀌기 직전 · 원래 특성으로 돌아온 직후 (setAb · resetAb · 웹툴 상세 창의 손 변경이 같이 부른다) */
   function abLeave(m) {
     const rec = typesOffBy(m, m.ability);
-    if (rec && m.abilityOrig == null) m.abilityTy = rec;
+    const kept = dropAbFx(m, m.ability);
+    if (m.abilityOrig != null) return;
+    if (rec) m.abilityTy = rec;
+    if (kept) m.abilityFx = kept;
   }
   function abReturn(m) {
     const ko = typesOnBy(m, m.abilityTy);
+    putAbFx(m, m.abilityFx);
     delete m.abilityTy;
+    delete m.abilityFx;
     return ko;
   }
   const frac = (base, v) => {
@@ -1727,9 +1767,8 @@ window.OM_FX = (() => {
       const ty = typesOffBy(m, m.ability);
       m.abBroken = { n: m.ability, e: m.abilityEff || '' };
       if (ty) m.abBroken.ty = ty;
-      try {
-        dropAbFx(m, m.ability);
-      } catch (e) {}
+      const kept = dropAbFx(m, m.ability);
+      if (kept) m.abBroken.fx = kept;
       m.ability = '';
       m.abilityEff = '';
       return `${m.name} 특성 「${m.abBroken.n}」 — 파괴되어 효과가 없다${ty ? ` (타입 − ${ty.add.map(t => TYPE_KO[t] || t).join('/')})` : ''}`;
@@ -1738,8 +1777,9 @@ window.OM_FX = (() => {
       m.ability = m.abBroken.n;
       m.abilityEff = m.abBroken.e;
       const ty = typesOnBy(m, m.abBroken.ty);
+      const n = putAbFx(m, m.abBroken.fx);
       delete m.abBroken;
-      return `${m.name} 특성 「${m.ability}」 — 되돌아왔다${ty ? ` (타입 + ${ty})` : ''}`;
+      return `${m.name} 특성 「${m.ability}」 — 되돌아왔다${ty ? ` (타입 + ${ty})` : ''}${n ? ` · 상시 효과 ${n}개도 다시` : ''}`;
     }
     return '';
   }
@@ -4950,10 +4990,10 @@ window.OM_FX = (() => {
           : +d.max > +d.min && +d.max < 1000
             ? +d.min + Math.floor(Math.random() * (+d.max - +d.min + 1))
             : +d.min;
-    /* 11-08 51-2 ⑩ 끈기갈고리손톱: 건 쪽이 지니면 「조이기 : 4~5턴」이 늘 5턴 · ⑪ 조이기를 건 쪽을 남긴다(조임밴드 1/6) */
+    /* 11-08 51-2 ⑩ 끈기갈고리손톱: 건 쪽이 지니면 「조이기 : 4~5턴」이 늘 5턴 (기술 글의 「4~5턴 동안」은 moveauto 가 굴려 o.roll = '4~5' 로 온다 · 2~5턴 · 고정 턴은 그대로) · ⑪ 조이기를 건 쪽을 남긴다(조임밴드 1/6) */
     let ext = '';
     if (en === 'Bind' && self && self.id !== m.id) {
-      if (!(count != null && +count > 0) && holds(self, '끈기갈고리손톱')) {
+      if ((!(count != null && +count > 0) || (o && o.roll === '4~5')) && holds(self, '끈기갈고리손톱')) {
         c = 5;
         ext = ` (「끈기갈고리손톱」 ${self.name})`;
       }
@@ -7819,7 +7859,11 @@ window.OM_FX = (() => {
     F.roles = [];
     typesBack(m);
     delete m.abilityTy;
-    if (m.abBroken) delete m.abBroken.ty;
+    delete m.abilityFx;
+    if (m.abBroken) {
+      delete m.abBroken.ty;
+      delete m.abBroken.fx;
+    }
     resetAb(m);
     if (m.flags) {
       delete m.flags.pursuit;

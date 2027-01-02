@@ -774,10 +774,10 @@
           : +d.max > +d.min && +d.max < 1000
             ? +d.min + Math.floor(Math.random() * (+d.max - +d.min + 1))
             : +d.min;
-    /* 11-08 51-2 ⑩ 끈기갈고리손톱: 건 쪽이 지니면 「조이기 : 4~5턴」이 늘 5턴 · ⑪ 조이기를 건 쪽을 남긴다(조임밴드 1/6) */
+    /* 11-08 51-2 ⑩ 끈기갈고리손톱: 건 쪽이 지니면 「조이기 : 4~5턴」이 늘 5턴 (기술 글의 「4~5턴 동안」은 moveauto 가 굴려 o.roll = '4~5' 로 온다 · 2~5턴 · 고정 턴은 그대로) · ⑪ 조이기를 건 쪽을 남긴다(조임밴드 1/6) */
     let ext = '';
     if (en === 'Bind' && self && self.id !== m.id) {
-      if (!(count != null && +count > 0) && holds(self, '끈기갈고리손톱')) {
+      if ((!(count != null && +count > 0) || (o && o.roll === '4~5')) && holds(self, '끈기갈고리손톱')) {
         c = 5;
         ext = ` (「끈기갈고리손톱」 ${self.name})`;
       }

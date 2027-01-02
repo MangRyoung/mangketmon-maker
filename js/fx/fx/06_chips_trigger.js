@@ -375,7 +375,11 @@
     F.roles = [];
     typesBack(m);
     delete m.abilityTy;
-    if (m.abBroken) delete m.abBroken.ty;
+    delete m.abilityFx;
+    if (m.abBroken) {
+      delete m.abBroken.ty;
+      delete m.abBroken.fx;
+    }
     resetAb(m);
     if (m.flags) {
       delete m.flags.pursuit;

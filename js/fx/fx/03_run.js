@@ -147,9 +147,8 @@
       const ty = typesOffBy(m, m.ability);
       m.abBroken = { n: m.ability, e: m.abilityEff || '' };
       if (ty) m.abBroken.ty = ty;
-      try {
-        dropAbFx(m, m.ability);
-      } catch (e) {}
+      const kept = dropAbFx(m, m.ability);
+      if (kept) m.abBroken.fx = kept;
       m.ability = '';
       m.abilityEff = '';
       return `${m.name} 특성 「${m.abBroken.n}」 — 파괴되어 효과가 없다${ty ? ` (타입 − ${ty.add.map(t => TYPE_KO[t] || t).join('/')})` : ''}`;
@@ -158,8 +157,9 @@
       m.ability = m.abBroken.n;
       m.abilityEff = m.abBroken.e;
       const ty = typesOnBy(m, m.abBroken.ty);
+      const n = putAbFx(m, m.abBroken.fx);
       delete m.abBroken;
-      return `${m.name} 특성 「${m.ability}」 — 되돌아왔다${ty ? ` (타입 + ${ty})` : ''}`;
+      return `${m.name} 특성 「${m.ability}」 — 되돌아왔다${ty ? ` (타입 + ${ty})` : ''}${n ? ` · 상시 효과 ${n}개도 다시` : ''}`;
     }
     return '';
   }
