@@ -6504,8 +6504,9 @@ function fieldHTML(kind, n, v, row, isNew) {
     const L = [...new Set(S.db.cards.map(r => r[n]).filter(Boolean))];
     return `<label class="lbl" for="${id}">${c}<input id="${id}" data-f="${n}" value="${esc(v ?? '')}" list="L-card${n}" ${n === 0 ? 'placeholder="예) 은열쇠"' : 'placeholder="예) 행동"'}><datalist id="L-card${n}">${L.map(x => `<option value="${esc(x)}">`).join('')}</datalist></label>`;
   }
+  /* 01-03: 목록에 「시작」(은열쇠 공통 시작 카드)이 없어서, 카드를 저장만 해도 분류가 비고 고르는 목록에서 빠졌다. 목록에 없는 값도 지우지 않는다 */
   if (kind === 'cards' && n === 12)
-    return `<label class="lbl" for="${id}">${c} <span class="small muted">열쇠 2 + 준비 6 = 8장 · 증상은 따로</span><select id="${id}" data-f="${n}">${['', '열쇠', '준비', '증상'].map(x => `<option value="${esc(x)}" ${x === String(v ?? '') ? 'selected' : ''}>${x || '(없음)'}</option>`).join('')}</select></label>`;
+    return `<label class="lbl" for="${id}">${c} <span class="small muted">열쇠 2 + 준비 6 = 8장 · 증상은 따로</span><select id="${id}" data-f="${n}">${[...new Set(['', '시작', '열쇠', '준비', '증상', String(v ?? '')])].map(x => `<option value="${esc(x)}" ${x === String(v ?? '') ? 'selected' : ''}>${x || '(없음)'}</option>`).join('')}</select></label>`;
   if (kind === 'cards' && n === 13)
     return `<label class="lbl" for="${id}">${c} <span class="small muted">같은 카드를 덱에 넣을 수 있는 최대 장수 (비우면 2)</span><input id="${id}" data-f="${n}" value="${esc(v ?? '')}" inputmode="numeric" placeholder="2" style="width:70px"></label>`;
   if (kind === 'cards' && n === 11) {
